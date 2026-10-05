@@ -62,6 +62,12 @@ async function main() {
     refreshPr: async (id) => void (await fetch(`/api/sessions/${sid(id)}/pr`)),
     switchAccount: async (id, account) => void (await api.post(`/api/sessions/${sid(id)}/switch`, { account })),
     accountOptions: (current) => accountOptions(accountList, current),
+    commitCard: {
+      changes: (id) => api.get(`/api/sessions/${sid(id)}/changes`),
+      commit: (id, files, message) => api.post(`/api/sessions/${sid(id)}/commit`, { files, message }),
+      push: (id) => api.post(`/api/sessions/${sid(id)}/gitpush`),
+    },
+    adopt: async (id, mode) => void (await api.post(`/api/sessions/${sid(id)}/adopt`, { mode })),
     checkout: (id, body) => (body ? api.post(`/api/sessions/${sid(id)}/checkout`, body) : api.get(`/api/sessions/${sid(id)}/checkout`)),
   };
   let accountList: AccountView[] = [];

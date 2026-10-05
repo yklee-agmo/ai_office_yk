@@ -271,3 +271,21 @@ export interface CheckoutResult {
   /** e.g. the terminal window has to be closed by the user */
   note?: string;
 }
+
+/** commit / push from the panel (server/sessiongit.ts) */
+export interface ChangedFile {
+  path: string;
+  /** "수정" | "새 파일" | "삭제" | "이름 바꿈" | "충돌" */
+  kind: string;
+  /** already staged by the user */
+  staged: boolean;
+}
+export interface ChangesView {
+  branch: string | null;
+  files: ChangedFile[];
+  unpushed: number;
+  /** message to start from: session title + the latest summary's progress */
+  message: string;
+  /** web session with its own branch */
+  managed: boolean;
+}

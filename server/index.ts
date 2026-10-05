@@ -26,6 +26,7 @@ import { Memory } from "./memory.ts";
 import { Notion } from "./notion.ts";
 import { Notifier } from "./notify.ts";
 import { Guard } from "./security.ts";
+import { SessionGit } from "./sessiongit.ts";
 import { Sessions } from "./sessions.ts";
 import type { HookPayload } from "./sessions.ts";
 import { OFFICE_HOME, Store } from "./store.ts";
@@ -56,6 +57,7 @@ memory.setSessionLookup((id) => sessions.get(id));
 const notion = new Notion({ store, floors, oneshot: { accounts, home: OFFICE_HOME } });
 memory.onSummary = (m) => notion.onSummary(m);
 const checkout = new Checkout({ runner, sessions, store, memory, notion });
+const sessionGit = new SessionGit({ sessions, runner, store });
 notion.onChange = (v) => {
   broadcast({ type: "notion", notion: v });
   for (const s of sessions.list()) todoSoon(s.id, 1_000); // a Notion entry queued / sent
@@ -444,6 +446,27 @@ route("GET", "/api/sessions/:id/pr", false, async (_req, res, [id]) => json(res,
 route("POST", "/api/sessions/:id/pr", true, async (_req, res, [id]) => json(res, 200, { pr: await runner.openPr(decodeURIComponent(id)) }));
 route("POST", "/api/sessions/:id/merge", true, async (_req, res, [id]) => json(res, 200, await runner.merge(decodeURIComponent(id))));
 route("POST", "/api/sessions/:id/cleanup", true, async (_req, res, [id]) => json(res, 200, await runner.cleanup(decodeURIComponent(id))));
+/** commit / push from the panel, for terminal sessions too: the user picks the files and the message */
+route("GET", "/api/sessions/:id/changes", false, async (_req, res, [id]) => json(res, 200, await sessionGit.changes(decodeURIComponent(id))));
+route("POST", "/api/sessions/:id/commit", true, async (req, res, [id]) => {
+  const sid = decodeURIComponent(id);
+  const { files, message } = JSON.parse((await readBody(req)) || "{}") as { files?: string[]; message?: string };
+  const r = await sessionGit.commit(sid, Array.isArray(files) ? files.map(String) : [], String(message ?? ""));
+  todoSoon(sid, 0);
+  json(res, 200, r);
+});
+route("POST", "/api/sessions/:id/gitpush", true, async (_req, res, [id]) => {
+  const sid = decodeURIComponent(id);
+  const r = await sessionGit.push(sid);
+  todoSoon(sid, 0);
+  json(res, 200, r);
+});
+/** 웹에서 이어가기: a terminal session continues from the panel (claude --resume on the same folder) */
+route("POST", "/api/sessions/:id/adopt", true, async (req, res, [id]) => {
+  const { mode } = JSON.parse((await readBody(req)) || "{}") as { mode?: PermissionMode };
+  runner.adopt(decodeURIComponent(id), mode ?? "acceptEdits");
+  json(res, 200, { ok: true });
+});
 route("POST", "/api/sessions/:id/switch", true, async (req, res, [id]) => {
   const body = JSON.parse(await readBody(req)) as { account?: string };
   runner.switchAccount(decodeURIComponent(id), body.account ?? "");

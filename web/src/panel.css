@@ -102,3 +102,16 @@
   padding: 4px 6px; background: #fff; color: var(--ink); }
 .dp-git-acts { display: flex; gap: 6px; }
 .dp-git a { color: inherit; }
+
+/* 변경 저장 card (commitcard.ts) */
+.dp-cm-note { font-size: 12px; color: var(--muted); margin-top: 4px; word-break: break-word; }
+.dp-cm-box:not(:empty) { margin-top: 8px; background: #fbf6ec; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.dp-cm-all { font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px; }
+.dp-cm-files { list-style: none; margin: 0 0 8px; padding: 0; max-height: 180px; overflow: auto; font-size: 12px; }
+.dp-cm-files li { padding: 2px 0; }
+.dp-cm-files label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.dp-cm-kind { flex: none; font-size: 10.5px; border-radius: 6px; padding: 0 5px; background: #efe6d8; }
+.dp-cm-kind.k-새 { background: #e6f4e2; }
+.dp-cm-path { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; word-break: break-all; }
+.dp-cm-msg { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-top: 4px; resize: vertical; }
+.dp-adopt-mode { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }

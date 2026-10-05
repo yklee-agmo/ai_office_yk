@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import type { ChangedFile } from "../shared/types.ts";
 
 const execFileP = promisify(execFile);
 
@@ -146,13 +147,14 @@ function isEnvFile(file: string): boolean {
 }
 
 /** Scan the STAGED diff (added lines only) and staged file names for secrets. Never includes the secret value. */
-export async function scanSecrets(cwd: string): Promise<string[]> {
+export async function scanSecrets(cwd: string, paths: string[] = []): Promise<string[]> {
   const findings: string[] = [];
-  const names = await git(cwd, ["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]);
+  const only = paths.length ? ["--", ...paths] : [];
+  const names = await git(cwd, ["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", ...only]);
   for (const f of names.stdout.split("\0").filter(Boolean)) {
     if (isEnvFile(f)) findings.push(`${f}: env file`);
   }
-  const diff = await git(cwd, ["-c", "core.quotePath=false", "diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR"]);
+  const diff = await git(cwd, ["-c", "core.quotePath=false", "diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR", ...only]);
   let file = "";
   let line = 0;
   for (const raw of diff.stdout.split("\n")) {
@@ -239,4 +241,72 @@ export async function unpushedCount(cwd: string): Promise<number> {
     : await git(cwd, ["rev-list", "--count", "HEAD", "--not", "--remotes"]);
   const n = Number(r.stdout.trim());
   return r.code === 0 && Number.isFinite(n) ? n : 0;
+}
+
+// ---------------------------------------------------------------- commit / push from the web panel
+
+
+
+/** Uncommitted changes of a working folder (tracked + untracked, ignored files left out). */
+export async function changedFiles(cwd: string): Promise<ChangedFile[]> {
+  const r = await git(cwd, ["-c", "core.quotePath=false", "status", "--porcelain=v1", "-z", "--untracked-files=all"]);
+  if (r.code !== 0) return [];
+  const out: ChangedFile[] = [];
+  const parts = r.stdout.split("\0");
+  for (let i = 0; i < parts.length; i++) {
+    const e = parts[i];
+    if (e.length < 4) continue;
+    const x = e[0];
+    const y = e[1];
+    const file = e.slice(3);
+    if (x === "R" || x === "C") i++; // the old name follows
+    const kind = x === "U" || y === "U" || (x === "A" && y === "A") || (x === "D" && y === "D") ? "충돌"
+      : x === "?" ? "새 파일" : x === "D" || y === "D" ? "삭제" : x === "R" ? "이름 바꿈" : x === "A" ? "새 파일" : "수정";
+    out.push({ path: file, kind, staged: x !== " " && x !== "?" });
+  }
+  return out;
+}
+
+/**
+ * Commit only `files` (what the user ticked), with the secret scan. Other changes - also ones the user
+ * staged by hand - are left as they were. Nothing is committed when a secret is found.
+ */
+export async function commitFiles(cwd: string, files: string[], message: string): Promise<{ committed: boolean; sha?: string; blocked?: string[]; error?: string }> {
+  if (!files.length) return { committed: false, error: "커밋할 파일을 골라 주세요" };
+  if (!message.trim()) return { committed: false, error: "커밋 메시지를 써 주세요" };
+  const before = new Set((await git(cwd, ["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "-z"])).stdout.split("\0").filter(Boolean));
+  const add = await git(cwd, ["add", "-A", "--", ...files]);
+  if (add.code !== 0) return { committed: false, error: errText(add) };
+  const blocked = await scanSecrets(cwd, files);
+  if (blocked.length) {
+    // undo only our own staging; what the user had staged stays staged
+    const ours = files.filter((f) => !before.has(f));
+    if (ours.length) await git(cwd, ["reset", "-q", "--", ...ours]);
+    return { committed: false, blocked };
+  }
+  const commit = await git(cwd, ["commit", "-q", "-m", message.trim(), "--", ...files]);
+  if (commit.code !== 0) return { committed: false, error: errText(commit) };
+  const sha = await git(cwd, ["rev-parse", "--short", "HEAD"]);
+  return { committed: true, sha: sha.stdout.trim() };
+}
+
+/** branch checked out in `cwd` (null when detached / not a repo) */
+export async function currentBranch(cwd: string): Promise<string | null> {
+  const r = await git(cwd, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  return r.code === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+
+/**
+ * Push the checked-out branch of a folder the user works in (terminal sessions). Never forces and never
+ * rebases the user's working copy: when the remote is ahead the push is refused and the user pulls.
+ */
+export async function pushCurrent(cwd: string): Promise<{ ok: boolean; behind?: boolean; error?: string }> {
+  const branch = await currentBranch(cwd);
+  if (!branch) return { ok: false, error: "브랜치가 아닌 상태(detached HEAD)라 push할 수 없어요" };
+  const up = await git(cwd, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
+  const r = up.code === 0 ? await git(cwd, ["push"]) : await git(cwd, ["push", "-u", "origin", branch]);
+  if (r.code === 0) return { ok: true };
+  const text = errText(r);
+  const behind = /rejected|fetch first|non-fast-forward/i.test(text);
+  return { ok: false, behind, error: behind ? "원격에 새 커밋이 있어요. 터미널에서 git pull 후 다시 push해 주세요" : text };
 }

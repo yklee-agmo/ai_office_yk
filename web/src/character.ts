@@ -1,7 +1,7 @@
 // A session on the floor: the farmer (walks between zones, does the zone/level action) and its apprentices.
 import { AnimatedSprite, Container, Graphics, Sprite, Text } from "pixi.js";
 import type { Apprentice, SessionView } from "../../shared/types.ts";
-import { anim, apprenticeSheet, farmerSheet, icon } from "./assets.ts";
+import { anim, apprenticeSheet, farmerSheet, icon, screenDir } from "./assets.ts";
 import type { Dir } from "./assets.ts";
 import { doorPoint, OPEN_MS } from "./elevator.ts";
 import { dirOf } from "./layout.ts";
@@ -301,6 +301,19 @@ export class Farmer {
     return { x: p.x, y: p.y };
   }
 
+  /**
+   * Depth while sitting on a sofa / chair / bench (layout.seatDepth), whatever seat of it and camera angle:
+   * facing the camera it is drawn in front of the furniture (on the cushion), with its back to the camera
+   * behind it (the backrest hides the legs). null when not sitting there.
+   */
+  private seatedDepth(y: number): number | null {
+    const slot = this.slot;
+    if (this.path.length || this.supervise || slot?.seatSortY === undefined) return null;
+    if (Math.hypot(this.pos.x - slot.at.x, this.pos.y - slot.at.y) > 0.05) return null;
+    const facing = screenDir(slot.dir);
+    return facing === "sw" || facing === "se" ? Math.max(y, slot.seatSortY) + 0.5 : Math.min(y, slot.seatSortY - 1) + 0.5;
+  }
+
   /** The rest of the current walk (from here), or null when standing still. */
   get walking(): Pt[] | null {
     return this.path.length ? [{ ...this.pos }, ...this.path] : null;
@@ -440,7 +453,7 @@ export class Farmer {
 
     const p = this.grid.toPx(this.pos);
     this.root.position.set(p.x, p.y);
-    this.root.zIndex = p.y + 0.5;
+    this.root.zIndex = this.seatedDepth(p.y) ?? p.y + 0.5;
     this.hud.position.set(p.x, p.y);
     this.hud.alpha = this.root.alpha;
     this.hud.zIndex = p.y;

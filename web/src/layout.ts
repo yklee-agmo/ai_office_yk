@@ -76,7 +76,14 @@ export interface Slot {
   levels: number[];
   /** tractor lane: the farmer drives back and forth between at and laneEnd */
   laneEnd?: Pt;
+  /** depth (sortY) of the sofa / chair / bench this seat is on, in this view (see seatDepth) */
+  seatSortY?: number;
 }
+
+/** furniture a farmer sits on (props of art/scripts/build_floor.py) */
+const SEAT_PROP = /sofa|chair|bench/i;
+/** a seat's foot point may sit a little below the furniture picture */
+const SEAT_SLACK_PX = 20;
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
 const nearest = (values: number[], v: number) =>
@@ -122,6 +129,23 @@ export class Layout {
     const truck = by("outdoor", "truck")[0];
     this.truck = truck ? pt(truck) : null;
     this.slots = this.buildSlots(spots, by);
+    this.seatDepth(floor, spots);
+  }
+
+  /**
+   * A sofa or bench has one depth for all of its seats, so from some camera angles a farmer on the far seat
+   * counts as "behind" it and only its head shows over the backrest. Seats remember the depth of the
+   * furniture they are on; the farmer sitting there is drawn just in front of it.
+   */
+  private seatDepth(floor: FloorData, spots: FloorSpot[]) {
+    const seats = (floor.props?.items ?? []).filter((p) => SEAT_PROP.test(p.name));
+    for (const slot of this.slots) {
+      const spot = spots.find((s) => s.name === slot.id);
+      if (!spot || (spot.pose !== "sit" && spot.pose !== "rest")) continue;
+      const p = this.toPx(slot.at);
+      const on = seats.filter((f) => p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h + SEAT_SLACK_PX);
+      if (on.length) slot.seatSortY = Math.max(...on.map((f) => f.sortY));
+    }
   }
 
   toPx(p: Pt): Pt {

@@ -119,3 +119,17 @@ test("a walk keeps clear of someone walking the other way", () => {
   }
   assert.ok(avoided < random, `avoiding: ${avoided} bumps, random: ${random}`);
 });
+
+test("seats know the depth of the sofa / chair / bench they are on, from every camera angle", () => {
+  for (const view of ["floor_a", "floor_a_r1", "floor_a_r2", "floor_a_r3"]) {
+    const f = JSON.parse(fs.readFileSync(new URL(`../public/sprites/${view}.json`, import.meta.url), "utf8")) as FloorData;
+    const l = new Layout(f);
+    const sort = (name: string) => f.props.items.find((p) => p.name === name)!.sortY;
+    const seat = (id: string) => l.slots.find((s) => s.id === id)!;
+    // both sofa seats sit on the one sofa: the far one too (it used to hide behind the backrest)
+    for (const id of ["SPOT_lounge_sit_01", "SPOT_lounge_sit_02"]) assert.equal(seat(id).seatSortY, sort("Sofa01"), `${view} ${id}`);
+    assert.equal(seat("SPOT_lounge_sit_03").seatSortY, sort("MassageChair01"), view);
+    // standing spots are not seats
+    assert.equal(seat("SPOT_lounge_stand_01").seatSortY, undefined, view);
+  }
+});

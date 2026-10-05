@@ -130,7 +130,9 @@ test("a terminal session with unpushed commits is reported, never pushed", async
     fs.writeFileSync(path.join(t.repo, "local.txt"), "mine\n");
     g(t.repo, "add", "-A");
     g(t.repo, "commit", "-q", "-m", "local work");
+    t.checkout.ownCommit(id, g(t.repo, "rev-parse", "HEAD"));
     fs.writeFileSync(path.join(t.repo, "draft.txt"), "wip\n");
+    t.checkout.touch(id, path.join(t.repo, "draft.txt"));
 
     const r = await t.checkout.run(id, { fix: true });
     assert.equal(r.clockedOut, false);
@@ -139,7 +141,7 @@ test("a terminal session with unpushed commits is reported, never pushed", async
     assert.equal(item(r, "commit").fixable, false);
     assert.equal(item(r, "push").ok, false);
     assert.equal(item(r, "push").fixable, false);
-    assert.match(item(r, "push").detail, /push 안 된 커밋 1개/);
+    assert.match(item(r, "push").detail, /push 안 된 것 1개/);
     assert.equal(g(t.origin, "log", "-1", "--format=%s", "main"), "init", "nothing pushed");
     assert.ok(fs.existsSync(path.join(t.repo, "draft.txt")));
     assert.notEqual(t.sessions.get(id)?.state, "ended");
@@ -217,6 +219,7 @@ test("to-dos of a terminal session ask the user to hand git to claude, the offic
     const id = "term-2";
     t.sessions.handle({ session_id: id, hook_event_name: "UserPromptSubmit", cwd: t.repo } as never, Date.now());
     fs.writeFileSync(path.join(t.repo, "draft.txt"), "wip\n");
+    t.checkout.touch(id, path.join(t.repo, "draft.txt"));
     t.sessions.handle({ session_id: id, hook_event_name: "Stop", cwd: t.repo } as never, Date.now());
     t.checkout.turnEnded(id);
     const todos = await t.checkout.todos(id);
@@ -226,6 +229,44 @@ test("to-dos of a terminal session ask the user to hand git to claude, the offic
     assert.match(todos[1].ask ?? "", /커밋/);
     await assert.rejects(t.checkout.doTodo(id, "commit"), /터미널 세션/);
     assert.match(g(t.repo, "status", "--porcelain"), /draft\.txt/, "left as is");
+  } finally {
+    fs.rmSync(t.base, { recursive: true, force: true });
+  }
+});
+
+test("two terminal sessions in one folder: each one's commit / push badges count only its own work", async () => {
+  const t = await setup();
+  try {
+    const now = Date.now();
+    for (const id of ["a", "b"]) {
+      t.sessions.handle({ session_id: id, hook_event_name: "UserPromptSubmit", cwd: t.repo } as never, now);
+      t.sessions.handle({ session_id: id, hook_event_name: "Stop", cwd: t.repo } as never, now + 1);
+    }
+    // a edits one file and commits another; b edits a third; the office writes its memory
+    fs.writeFileSync(path.join(t.repo, "a-wip.txt"), "a\n");
+    t.checkout.touch("a", path.join(t.repo, "a-wip.txt"));
+    fs.writeFileSync(path.join(t.repo, "a-done.txt"), "a\n");
+    g(t.repo, "add", "a-done.txt");
+    g(t.repo, "commit", "-q", "-m", "a's work");
+    t.checkout.ownCommit("a", g(t.repo, "rev-parse", "HEAD"));
+    fs.writeFileSync(path.join(t.repo, "b-wip.txt"), "b\n");
+    t.checkout.touch("b", path.join(t.repo, "sub", "..", "b-wip.txt"));
+    fs.mkdirSync(path.join(t.repo, ".office"));
+    fs.writeFileSync(path.join(t.repo, ".office", "memory.md"), "# memory\n");
+
+    const keys = async (id: string) => (await t.checkout.todos(id)).filter((x) => x.key !== "reply");
+    const a = await keys("a");
+    assert.deepEqual(a.map((x) => x.key), ["commit", "push"]);
+    assert.match(a[0].detail, /파일 1개 \(a-wip\.txt\)/);
+    assert.match(a[0].detail, /다른 세션·직접 바꾼 파일 1개는 빼고/);
+    assert.match(a[1].detail, /push 안 된 것 1개/);
+    const b = await keys("b");
+    assert.deepEqual(b.map((x) => x.key), ["commit"], "b made no commit: no push badge");
+    assert.match(b[0].detail, /b-wip\.txt/);
+
+    // a session that changed nothing has no git badges at all
+    t.sessions.handle({ session_id: "c", hook_event_name: "UserPromptSubmit", cwd: t.repo } as never, now);
+    assert.deepEqual(await keys("c"), []);
   } finally {
     fs.rmSync(t.base, { recursive: true, force: true });
   }

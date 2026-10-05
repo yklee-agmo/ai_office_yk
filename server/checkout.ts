@@ -7,8 +7,9 @@
 // The same checks feed the "next things to do" over a farmer whose turn finished (todos): read the answer,
 // commit, push, write to Notion, each with a one-click button where the office may do it.
 import fs from "node:fs";
+import path from "node:path";
 import type { CheckoutItem, CheckoutResult, NotionEntry, SessionState, TodoItem } from "../shared/types.ts";
-import { gitInfo, unpushedCount } from "./gitops.ts";
+import { changedFiles, gitInfo, unpushedCount, unpushedShas } from "./gitops.ts";
 import type { Memory } from "./memory.ts";
 import type { Notion } from "./notion.ts";
 import { dirtyFiles } from "./pr.ts";
@@ -19,7 +20,9 @@ import { readTranscript } from "./transcripts.ts";
 
 const OPEN: NotionEntry["status"][] = ["pending", "sending", "fallback"];
 const TERMINAL_NOTE = "터미널 세션은 오피스에서 끌 수 없어요. 터미널 창의 claude는 직접 종료해 주세요.";
-const list = (files: string[]) => files.slice(0, 3).map((f) => f.slice(3).trim() || f.trim()).join(", ") + (files.length > 3 ? " …" : "");
+/** porcelain lines ("?? path") or plain paths -> "a, b, c …" */
+const list = (files: string[], porcelain = true) =>
+  files.slice(0, 3).map((f) => (porcelain ? f.slice(3).trim() || f.trim() : f)).join(", ") + (files.length > 3 ? " …" : "");
 
 /** no to-dos while the farmer is busy (or gone) */
 const NO_TODOS = new Set<SessionState>(["thinking", "working", "waiting", "ended"]);
@@ -55,7 +58,7 @@ export class Checkout {
   private sessions: Sessions;
   private memory: Pick<Memory, "summarize" | "cancel">;
   private notion: Pick<Notion, "projectOf" | "entries" | "send" | "mode">;
-  private store: Pick<Store, "summaries">;
+  private store: Pick<Store, "summaries" | "getSetting" | "setSetting">;
   private busy = new Set<string>();
   /** sessions whose last turn finished and whose answer was not acknowledged yet */
   private unread = new Set<string>();
@@ -63,7 +66,7 @@ export class Checkout {
   private todoSeq = new Map<string, number>();
 
   constructor(deps: {
-    runner: Runner; sessions: Sessions; store: Pick<Store, "summaries">;
+    runner: Runner; sessions: Sessions; store: Pick<Store, "summaries" | "getSetting" | "setSetting">;
     memory: Pick<Memory, "summarize" | "cancel">; notion: Pick<Notion, "projectOf" | "entries" | "send" | "mode">;
   }) {
     this.runner = deps.runner;
@@ -148,7 +151,7 @@ export class Checkout {
     if (this.unread.has(id) && s.state === "done") {
       out.push({ key: "reply", detail: lastAnswer(s.transcript) ?? "답변이 끝났어요. 확인해 주세요.", action: null });
     }
-    const checks = [...(await this.gitItems(this.place(id))), await this.notionItem(id, false)];
+    const checks = [...(await this.gitItems(this.place(id), id)), await this.notionItem(id, false)];
     for (const i of checks) {
       if (i.ok || i.na) continue;
       const ask = i.fixable ? undefined : ASK[i.key];
@@ -212,17 +215,55 @@ export class Checkout {
 
   private async items(id: string, summarize: boolean): Promise<CheckoutItem[]> {
     const p = this.place(id);
-    const git = await this.gitItems(p);
+    const git = await this.gitItems(p, id);
     return [...git, await this.notionItem(id, summarize)];
   }
 
-  private async gitItems(p: Place): Promise<CheckoutItem[]> {
+  // ---- what a terminal session did itself (several sessions may share one folder) ----
+
+  private own(id: string): { files: string[]; commits: string[] } {
+    try {
+      return JSON.parse(this.store.getSetting(`own:${id}`) ?? "") as { files: string[]; commits: string[] };
+    } catch {
+      return { files: [], commits: [] };
+    }
+  }
+
+  private saveOwn(id: string, o: { files: string[]; commits: string[] }) {
+    this.store.setSetting(`own:${id}`, JSON.stringify({ files: o.files.slice(-500), commits: o.commits.slice(-200) }));
+  }
+
+  /** a file the session edited (Edit / Write / NotebookEdit) */
+  touch(id: string, file: string) {
+    const o = this.own(id);
+    const k = normPath(file);
+    if (o.files.includes(k)) return;
+    o.files.push(k);
+    this.saveOwn(id, o);
+  }
+
+  /** a commit the session made (its own `git commit`, or the panel's commit card) */
+  ownCommit(id: string, sha: string) {
+    const o = this.own(id);
+    if (o.commits.some((c) => c.startsWith(sha) || sha.startsWith(c))) return;
+    o.commits.push(sha);
+    this.saveOwn(id, o);
+  }
+
+  /**
+   * Commit / push items. A web session owns its worktree: everything there counts. A terminal session
+   * shares the user's folder with others: only the files it edited and the commits it made count, and
+   * the office's own memory files (.office/) never do.
+   */
+  private async gitItems(p: Place, id: string): Promise<CheckoutItem[]> {
     const na = (detail: string): CheckoutItem[] => [
       { key: "commit", ok: true, na: true, detail, fixable: false },
       { key: "push", ok: true, na: true, detail, fixable: false },
     ];
     if (p.cleaned) return na("작업 폴더를 정리한 세션이에요 (해당 없음)");
-    if (!p.cwd || !fs.existsSync(p.cwd) || !(await gitInfo(p.cwd))) return na("git 저장소가 아니에요 (해당 없음)");
+    const info = p.cwd && fs.existsSync(p.cwd) ? await gitInfo(p.cwd) : null;
+    if (!p.cwd || !info) return na("git 저장소가 아니에요 (해당 없음)");
+    if (!p.managed) return this.ownGitItems(p.cwd, info.root, id);
     const dirty = await dirtyFiles(p.cwd);
     const unpushed = await unpushedCount(p.cwd);
     const commit: CheckoutItem = dirty.length
@@ -233,6 +274,23 @@ export class Checkout {
       ? { key: "push", ok: false, fixable: p.managed,
         detail: `push 안 된 커밋 ${unpushed}개${p.managed ? "" : " · 터미널 세션이라 직접 push해 주세요"}` }
       : { key: "push", ok: true, fixable: false, detail: "모두 push됨" };
+    return [commit, push];
+  }
+
+  private async ownGitItems(cwd: string, root: string, id: string): Promise<CheckoutItem[]> {
+    const own = this.own(id);
+    const touched = new Set(own.files);
+    const changed = (await changedFiles(cwd)).filter((f) => !f.path.startsWith(".office/"));
+    const mine = changed.filter((f) => touched.has(normPath(path.join(root, f.path)))).map((f) => f.path);
+    const others = changed.length - mine.length;
+    const note = others ? ` · 다른 세션·직접 바꾼 파일 ${others}개는 빼고 셌어요` : "";
+    const commit: CheckoutItem = mine.length
+      ? { key: "commit", ok: false, fixable: false, detail: `이 세션이 바꾸고 커밋 안 한 파일 ${mine.length}개 (${list(mine, false)}) · 터미널 세션이라 직접 커밋해 주세요${note}` }
+      : { key: "commit", ok: true, fixable: false, detail: `이 세션이 바꾼 파일은 모두 커밋됨${note}` };
+    const unpushed = (await unpushedShas(cwd)).filter((sha) => own.commits.some((c) => sha.startsWith(c) || c.startsWith(sha)));
+    const push: CheckoutItem = unpushed.length
+      ? { key: "push", ok: false, fixable: false, detail: `이 세션이 만든 커밋 중 push 안 된 것 ${unpushed.length}개 · 터미널 세션이라 직접 push해 주세요` }
+      : { key: "push", ok: true, fixable: false, detail: "이 세션의 커밋은 모두 push됨" };
     return [commit, push];
   }
 
@@ -299,4 +357,10 @@ export class Checkout {
     }
     return { done, problems };
   }
+}
+
+/** absolute path, forward slashes, case-insensitive on Windows (files from hooks and from git compared) */
+function normPath(file: string): string {
+  const p = path.resolve(file).replaceAll("\\", "/");
+  return process.platform === "win32" ? p.toLowerCase() : p;
 }

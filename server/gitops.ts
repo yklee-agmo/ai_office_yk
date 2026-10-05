@@ -310,3 +310,16 @@ export async function pushCurrent(cwd: string): Promise<{ ok: boolean; behind?: 
   const behind = /rejected|fetch first|non-fast-forward/i.test(text);
   return { ok: false, behind, error: behind ? "원격에 새 커밋이 있어요. 터미널에서 git pull 후 다시 push해 주세요" : text };
 }
+
+/** full sha of HEAD (null when not a repo / no commit yet) */
+export async function headSha(cwd: string): Promise<string | null> {
+  const r = await git(cwd, ["rev-parse", "HEAD"]);
+  return r.code === 0 ? r.stdout.trim() || null : null;
+}
+
+/** commits of the checked-out branch that are not pushed yet (full shas, newest first) */
+export async function unpushedShas(cwd: string): Promise<string[]> {
+  const up = await git(cwd, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
+  const r = up.code === 0 ? await git(cwd, ["rev-list", "@{u}..HEAD"]) : await git(cwd, ["rev-list", "HEAD", "--not", "--remotes"]);
+  return r.code === 0 ? r.stdout.split("\n").map((x) => x.trim()).filter(Boolean) : [];
+}

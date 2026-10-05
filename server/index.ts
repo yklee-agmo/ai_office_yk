@@ -18,13 +18,14 @@ import { Accounts } from "./accounts.ts";
 import { Checkout } from "./checkout.ts";
 import { Floors } from "./floors.ts";
 import type { Resolver } from "./floors.ts";
-import { gitInfo, projectKey, unpushedCount } from "./gitops.ts";
+import { gitInfo, headSha, projectKey, unpushedCount } from "./gitops.ts";
 import { Runner } from "./runner.ts";
 import { hookStatus, installHooks } from "./setup.ts";
 import type { PermissionMode } from "./runner.ts";
 import { Memory } from "./memory.ts";
 import { Notion } from "./notion.ts";
 import { Notifier } from "./notify.ts";
+import { closedSessions, processAlive } from "./liveness.ts";
 import { Guard } from "./security.ts";
 import { SessionGit } from "./sessiongit.ts";
 import { Sessions } from "./sessions.ts";
@@ -120,6 +121,16 @@ sessions.onChange((s) => {
 });
 floors.onChange((list: FloorView[]) => broadcast({ type: "floors", floors: list }));
 setInterval(() => sessions.tick(), 30_000).unref();
+
+/**
+ * Closed windows send no SessionEnd: a terminal session whose claude process is gone clocks out
+ * (it walks into the elevator). Sessions from before the hook sent the pid: after 30 quiet minutes.
+ * A later hook event of the same session brings it back.
+ */
+function sweepClosed(now = Date.now()) {
+  for (const id of closedSessions(sessions.list(), (x) => !!runner.meta(x), processAlive, now)) sessions.end(id, now);
+}
+setInterval(() => sweepClosed(), 30_000).unref();
 
 // next things to do over each farmer: recomputed when the state / git state changes, after a turn, and
 // every minute (a terminal user may commit or push by hand)
@@ -219,8 +230,33 @@ type HookEvent = HookPayload & {
   office_config_dir?: string | null;
   office_ts?: number;
   office_eid?: string;
+  /** the session's claude process (CLAUDE_PID), sent by server/hook.mjs */
+  office_pid?: number | null;
   message?: string;
 };
+
+// ---- what a terminal session did itself: commit / push badges count only that (see checkout.ts) ----
+const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+const GIT_COMMIT = /\bgit\b[^|;&]*\bcommit\b/;
+/** HEAD before a session's `git commit` ran: a new HEAD afterwards is that session's commit */
+const headBefore = new Map<string, string | null>();
+function trackOwnWork(s: SessionView, p: HookEvent) {
+  const input = p.tool_input ?? {};
+  if (p.hook_event_name === "PostToolUse" && EDIT_TOOLS.has(p.tool_name ?? "")) {
+    const f = String(input.file_path ?? input.notebook_path ?? "");
+    if (f) checkout.touch(s.id, path.resolve(p.cwd ?? s.cwd, f));
+  }
+  if (p.tool_name !== "Bash" || !GIT_COMMIT.test(String(input.command ?? ""))) return;
+  const key = `${s.id}:${p.tool_use_id ?? ""}`;
+  const cwd = p.cwd ?? s.cwd;
+  if (p.hook_event_name === "PreToolUse") void headSha(cwd).then((h) => headBefore.set(key, h));
+  else if (p.hook_event_name === "PostToolUse") {
+    void headSha(cwd).then((h) => {
+      if (h && h !== headBefore.get(key)) checkout.ownCommit(s.id, h);
+      headBefore.delete(key);
+    });
+  }
+}
 
 /** Claude Code titles the session after the first prompt (or /rename): shown next to the farmer's name */
 function refreshTitle(s: SessionView) {
@@ -255,6 +291,8 @@ function processHook(payload: HookEvent, replay = false) {
     void placeOnFloor(s.id, payload.cwd);
   }
   const ev = payload.hook_event_name;
+  if (!managed && payload.office_pid && s.pid !== payload.office_pid) sessions.patch(s.id, { pid: payload.office_pid });
+  if (!managed && !replay) trackOwnWork(s, payload);
   if (ev === "SessionStart" || ev === "UserPromptSubmit" || ev === "Stop") refreshTitle(s);
   if (ev === "StopFailure" && payload.error_type === "rate_limit") {
     // usage limit: mark the account; web sessions switch account (auto) or rest (manual)
@@ -452,6 +490,7 @@ route("POST", "/api/sessions/:id/commit", true, async (req, res, [id]) => {
   const sid = decodeURIComponent(id);
   const { files, message } = JSON.parse((await readBody(req)) || "{}") as { files?: string[]; message?: string };
   const r = await sessionGit.commit(sid, Array.isArray(files) ? files.map(String) : [], String(message ?? ""));
+  if (r.sha) checkout.ownCommit(sid, r.sha);
   todoSoon(sid, 0);
   json(res, 200, r);
 });

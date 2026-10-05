@@ -47,6 +47,8 @@ process.stdin.on("end", () => {
     const payload = JSON.parse(body);
     // which Claude account (config dir) this session runs on
     payload.office_config_dir = process.env.CLAUDE_CONFIG_DIR ?? null;
+    // the claude process of this session: the office checks it is still running (closed windows send no SessionEnd)
+    payload.office_pid = Number(process.env.CLAUDE_PID) || null;
     // when it happened + an id, so a replayed / retried event is applied once and in order
     payload.office_ts = Date.now();
     payload.office_eid = crypto.randomUUID();

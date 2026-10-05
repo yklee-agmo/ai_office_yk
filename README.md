@@ -205,6 +205,8 @@ ai-office notify --to me@example.com    # 받는 주소 (기본: git user.email)
 | PR 만들기가 실패해요 | `gh auth status`로 GitHub 로그인 확인. GitHub 저장소만 지원합니다 |
 | 노션 카드가 "설정 없음"이에요 | `ai-office notion init` 후 파일을 채우고 [연결 확인] |
 | 알림 메일이 안 와요 | 🔔 카드의 [테스트 메일 보내기] 결과 확인, claude.ai에서 Gmail 커넥터 연결 확인 |
+| 닫은 세션의 캐릭터가 남아 있어요 | 오피스가 30초마다 세션의 claude가 살아 있는지 확인해, 꺼졌으면 엘리베이터로 내보냅니다 (업데이트 전에 열린 세션은 30분 조용하면) |
+| 커밋 배지가 다른 세션 것까지 세요 | 터미널 세션은 그 세션이 고친 파일과 만든 커밋만 셉니다. `.office/` 기억 파일은 세지 않습니다 |
 | 오피스를 완전히 지우고 싶어요 | `ai-office uninstall` 후 저장소 폴더와 `~/.ai-office` 삭제 |
 
 ---

@@ -3,6 +3,7 @@ import { AnimatedSprite, Container, Graphics, Sprite, Text } from "pixi.js";
 import type { Apprentice, SessionView } from "../../shared/types.ts";
 import { anim, apprenticeSheet, farmerSheet, icon } from "./assets.ts";
 import type { Dir } from "./assets.ts";
+import { doorPoint, OPEN_MS } from "./elevator.ts";
 import { dirOf } from "./layout.ts";
 import type { Layout, Pt, Slot } from "./layout.ts";
 
@@ -122,6 +123,12 @@ export class Farmer {
   private levelUpUntil = 0;
   private seenLevelUp: number | null;
   private leaving = false;
+  /** the elevator of the floor shown (set by the office) */
+  static elevator: { open(holdMs: number): void } | null = null;
+  /** standing still until then: the elevator doors are still opening */
+  private waitUntil = 0;
+  /** clocking out: 0 walking to the elevator, 1 doors opening, 2 stepping in */
+  private boarding: 0 | 1 | 2 = 0;
   /** restored sessions appear directly on their spot instead of walking out of the elevator */
   private teleport: boolean;
   dead = false;
@@ -139,6 +146,12 @@ export class Farmer {
     this.layer = layer;
     this.pos = { ...this.grid.elevator };
     this.teleport = !fresh;
+    if (fresh) {
+      // a new session: the doors open and the farmer steps out
+      this.pos = doorPoint(this.grid.elevator);
+      Farmer.elevator?.open(OPEN_MS + 1200);
+      this.waitUntil = performance.now() + OPEN_MS;
+    }
     this.seenLevelUp = s.levelUpAt;
     this.root.alpha = fresh ? 0 : 1;
     this.root.eventMode = "static";
@@ -274,11 +287,12 @@ export class Farmer {
 
   update(dt: number) {
     const now = performance.now();
-    if (this.root.alpha < 1 && !this.leaving) this.root.alpha = Math.min(1, this.root.alpha + dt * 1.5);
+    const held = now < this.waitUntil;
+    if (this.root.alpha < 1 && !this.leaving && !held) this.root.alpha = Math.min(1, this.root.alpha + dt * 3);
     const level = this.s.level;
     let act = this.action();
 
-    if (this.path.length) {
+    if (this.path.length && !held) {
       const next = this.path[0];
       const dx = next.x - this.pos.x;
       const dy = next.y - this.pos.y;
@@ -294,8 +308,19 @@ export class Farmer {
       if (dist > 0.001) this.dir = dirOf(dx, dy);
       this.body.set(farmerSheet(level, "walk"), "walk", this.dir);
     } else if (this.leaving) {
-      this.root.alpha -= dt * 1.5;
-      if (this.root.alpha <= 0) this.dead = true;
+      // clock out: wait for the doors, step into the cabin, gone
+      if (this.boarding === 0) {
+        this.boarding = 1;
+        Farmer.elevator?.open(OPEN_MS + 1500);
+        this.waitUntil = now + OPEN_MS;
+        this.body.set(farmerSheet(level, "idle"), "idle", "nw");
+      } else if (this.boarding === 1 && !held) {
+        this.boarding = 2;
+        this.path = [doorPoint(this.grid.elevator)];
+      } else if (this.boarding === 2) {
+        this.root.alpha -= dt * 2.5;
+        if (this.root.alpha <= 0) this.dead = true;
+      }
     } else if (now < this.levelUpUntil) {
       this.body.set(farmerSheet(level, "jump"), "jump", this.slot?.dir ?? "sw");
     } else if (act === "drive" && this.slot?.laneEnd) {

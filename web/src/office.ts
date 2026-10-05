@@ -5,6 +5,7 @@ import type { FloorView, SessionView, Zone } from "../../shared/types.ts";
 import { anim, icon, loadFloor, setViewTurn } from "./assets.ts";
 import type { LoadedArt, View } from "./assets.ts";
 import { Farmer } from "./character.ts";
+import { ElevatorDoors } from "./elevator.ts";
 import { Layout } from "./layout.ts";
 import type { Pt, Slot } from "./layout.ts";
 
@@ -36,6 +37,7 @@ export class Office {
   private base = new Sprite();
   private labels = new Container();
   private propSprites: Sprite[] = [];
+  private doors: ElevatorDoors | null = null;
   private view: View = { turn: 0, top: false };
   private floorSize = { w: 0, h: 0 };
   /** re-fit the camera (set by enableCamera) */
@@ -80,6 +82,11 @@ export class Office {
       this.layer.addChild(sp);
       this.propSprites.push(sp);
     }
+    // elevator doors: only where the lounge wall is in the picture (not when it is cut away or from above)
+    this.doors?.g.destroy();
+    this.doors = new ElevatorDoors(art.floor, this.grid.elevator, !this.view.top && this.view.turn < 2);
+    this.layer.addChild(this.doors.g);
+    Farmer.elevator = this.doors;
     for (const c of this.labels.removeChildren()) c.destroy();
     for (const z of Object.values(art.floor.zones)) {
       const [x0, y0, x1, y1] = z.grid;
@@ -291,6 +298,7 @@ export class Office {
       this.truck.zIndex = p.y;
       this.truckWarn.position.set(p.x, p.y - 105);
     }
+    this.doors?.update(Math.min(dt, 0.1));
     for (const [id, f] of this.farmers) {
       f.update(Math.min(dt, 0.1));
       if (f.dead) {

@@ -41,11 +41,13 @@ npm link            # 어디서든 ai-office 명령을 쓰게 함
 1. 화면을 빌드합니다.
 2. 이 PC의 Claude 설정(`~/.claude/settings.json`)에 오피스 hook을 등록합니다. 기존 설정은 먼저 백업하고, 다른 hook은 건드리지 않습니다.
 3. 로그인할 때 서버가 자동으로 켜지게 등록하고, 지금 바로 서버를 켭니다.
+4. 바탕화면에 **AI Office** 아이콘을 만듭니다 (Windows: 바탕화면 + 시작 메뉴, Ubuntu: 바탕화면 + 앱 목록).
+   더블클릭하면 서버가 꺼져 있어도 켜고, Edge/Chrome 앱 창으로 오피스를 엽니다.
 
 설치 확인:
 ```bash
 ai-office status    # 서버·자동 시작·hook·계정이 모두 ✅ 인지 확인
-ai-office open      # 브라우저로 오피스 열기
+ai-office open      # 오피스 열기 (바탕화면 아이콘과 같음)
 ```
 
 > `npm link`가 안 되는 환경(권한 등)에서는 저장소 폴더에서 `npm run office -- <명령>`으로 같은 명령을 쓸 수 있습니다.
@@ -169,12 +171,13 @@ ai-office notify --to me@example.com    # 받는 주소 (기본: git user.email)
 | 명령 | 설명 |
 |---|---|
 | `ai-office status` | 서버·자동 시작·hook·계정·노션·알림 상태 한눈에 보기 |
-| `ai-office open` | 브라우저로 오피스 열기 |
+| `ai-office open` [`--tab`] | 오피스 열기: 서버가 꺼져 있으면 켜고 앱 창으로 (`--tab`: 기본 브라우저 탭) |
+| `ai-office shortcut` [`remove`] | 바탕화면·시작 메뉴(Ubuntu: 앱 목록) 아이콘 만들기 / 지우기. 저장소 폴더를 옮긴 뒤에도 다시 실행 |
 | `ai-office start` / `stop` / `restart` | 서버 켜기 / 끄기 / 다시 켜기 |
 | `ai-office logs` | 서버 로그 마지막 50줄 |
 | `ai-office install` | 설치 다시 하기 (폴더를 옮겼거나 hook이 빠졌을 때) |
 | `ai-office update` | 새 버전 받기 + 다시 빌드 + 재시작 |
-| `ai-office uninstall` | 자동 시작 해제, 서버 중지, hook 제거 |
+| `ai-office uninstall` | 자동 시작 해제, 서버 중지, hook 제거, 바탕화면 아이콘 삭제 |
 | `ai-office account list` / `add` / `login` / `remove` `<이름>` | Claude 계정 관리 |
 | `ai-office memory search "<키워드>"` / `memory show` | 지난 대화 검색 / 이 프로젝트 기억 보기 |
 | `ai-office notion init` | 노션 설정 파일 만들기 |

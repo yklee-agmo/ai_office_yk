@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // `ai-office` - the one command for users (installed by `npm link`, or `npm run office -- <command>`).
 // It only wires the existing scripts together: hooks.mjs, service.mjs, accounts.mjs, memory.mjs.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { accountDirs } from "./accounts.mjs";
 import * as hooks from "./hooks.mjs";
 import * as service from "./service.mjs";
+import * as shortcut from "./shortcut.mjs";
 import * as statusline from "./statusline.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,13 +20,14 @@ const HELP = `AI Office - Claude Code 세션을 농장 오피스로 보여 주�
 사용법: ai-office <명령> [인자]
 
   설치·관리
-    install              처음 설치: 화면 빌드 + 모든 Claude 계정에 hook 등록 + 로그인 시 자동 시작
+    install              처음 설치: 화면 빌드 + 모든 Claude 계정에 hook 등록 + 로그인 시 자동 시작 + 바탕화면 아이콘
     update               새 버전 받기 (git pull) + 다시 빌드 + hook 갱신 + 서버 재시작
     uninstall            자동 시작 해제, 서버 중지, hook 제거 (기록은 ~/.ai-office 에 남음)
     status               서버·자동 시작·hook·계정·노션·알림 설정 한눈에 보기
 
   서버
-    open                 브라우저로 오피스 열기 (http://127.0.0.1:${service.port()})
+    open [--tab]         오피스 열기: 서버가 꺼져 있으면 켜고, 앱 창으로 (--tab: 기본 브라우저 탭)
+    shortcut [remove]    바탕화면·시작 메뉴(Ubuntu: 앱 목록) 아이콘 만들기 / 지우기
     start | stop | restart
     logs                 서버 로그 마지막 50줄
 
@@ -117,14 +119,43 @@ async function status() {
   } catch { /* none */ }
   if (!to) to = spawnSync("git", ["config", "--global", "user.email"], { encoding: "utf8" }).stdout?.trim() ?? "";
   console.log(`알림 메일   ${to ? `✅ ${to}` : "➖ 받는 주소 없음 (ai-office notify --to <메일>)"}`);
+  const sc = shortcut.status();
+  console.log(`바탕화면    ${sc.current ? "✅ 아이콘 있음" : sc.files.length ? "⚠️ 예전 폴더를 가리켜요 → ai-office shortcut" : "➖ 아이콘 없음 → ai-office shortcut"}`);
   console.log(`기록 위치   ${HOME()}`);
 }
 
-function openBrowser() {
+/** Chromium-based browser that can open the office as an app window (no tabs / address bar) */
+function appBrowser() {
+  if (process.platform === "win32") {
+    const roots = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+    const rel = [["Microsoft", "Edge", "Application", "msedge.exe"], ["Google", "Chrome", "Application", "chrome.exe"]];
+    for (const r of rel) for (const root of roots) {
+      const p = path.join(root, ...r);
+      if (fs.existsSync(p)) return p;
+    }
+    return null;
+  }
+  if (process.platform === "linux") {
+    for (const b of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge"]) {
+      const r = spawnSync("which", [b], { encoding: "utf8" });
+      if (r.status === 0 && r.stdout.trim()) return r.stdout.trim();
+    }
+  }
+  return null;
+}
+
+/** Open the office; start the server first when it is not answering (desktop shortcut runs this). */
+async function openBrowser(args = []) {
+  if (!(await service.health())) await service.startServer();
   const url = `http://127.0.0.1:${service.port()}`;
-  const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]]
-    : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
-  spawnSync(cmd, args, { stdio: "ignore", windowsHide: true });
+  const app = args.includes("--tab") ? null : appBrowser();
+  if (app) {
+    spawn(app, [`--app=${url}`, "--window-size=1440,900"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  } else {
+    const [cmd, cargs] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]]
+      : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+    spawnSync(cmd, cargs, { stdio: "ignore", windowsHide: true });
+  }
   console.log(url);
 }
 
@@ -159,14 +190,20 @@ export async function main(args) {
   const [cmd, ...rest] = args;
   switch (cmd) {
     case "install":
-      console.log("1/3 화면 빌드");
+      console.log("1/4 화면 빌드");
       if (!fs.existsSync(path.join(ROOT, "node_modules"))) npm(["install"]);
       npm(["run", "build"]);
-      console.log("2/3 Claude 계정에 hook 등록 (설정 파일은 먼저 백업)");
+      console.log("2/4 Claude 계정에 hook 등록 (설정 파일은 먼저 백업)");
       hooksAll("install");
-      console.log("3/3 자동 시작 등록 + 서버 시작");
+      console.log("3/4 자동 시작 등록 + 서버 시작");
       await service.main(["install"]);
-      console.log("\n설치 끝. 브라우저: ai-office open / 상태: ai-office status");
+      console.log("4/4 바탕화면 아이콘");
+      try {
+        shortcut.install();
+      } catch (e) {
+        console.log(`  아이콘을 만들지 못했어요 (${e instanceof Error ? e.message : e}) - 나중에: ai-office shortcut`);
+      }
+      console.log("\n설치 끝. 바탕화면의 AI Office 아이콘 또는 ai-office open / 상태: ai-office status");
       return;
     case "update": {
       const pull = spawnSync("git", ["pull", "--ff-only"], { stdio: "inherit", cwd: ROOT });
@@ -174,6 +211,7 @@ export async function main(args) {
       npm(["install"]);
       npm(["run", "build"]);
       hooksAll("install");
+      if (shortcut.status().files.length) shortcut.install(); // keep the icon pointing at this folder
       service.stopServer();
       await new Promise((r) => setTimeout(r, 800));
       await service.startServer();
@@ -182,6 +220,7 @@ export async function main(args) {
     case "uninstall":
       await service.main(["uninstall", "--stop"]);
       hooksAll("uninstall");
+      shortcut.uninstall();
       console.log(`\n제거 끝. 기록(DB·계정 폴더·설정)은 ${HOME()} 에 남아 있어요. 필요 없으면 직접 지우세요.`);
       return;
     case "status":
@@ -189,7 +228,9 @@ export async function main(args) {
       if (cmd === undefined) console.log(HELP + "\n");
       return status();
     case "open":
-      return openBrowser();
+      return openBrowser(rest);
+    case "shortcut":
+      return rest[0] === "remove" ? shortcut.uninstall() : void shortcut.install();
     case "start":
       return service.startServer();
     case "stop":

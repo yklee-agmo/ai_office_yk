@@ -39,12 +39,12 @@
 
   const dirs = ["sw", "se", "ne", "nw"];
   dirs.forEach((d, i) => {
-    const anim = i % 2 ? "walk" : "idle";
+    const anim = ["idle", "walk", "sit", "jump"][i];
     const a = new PIXI.AnimatedSprite(farmer.animations[`farmer_lv1_${anim}_${d}`]);
-    a.anchor.set(0.5, 112 / 128);
+    a.anchor.set(0.5, 144 / 160);
     const p = iso(1 + i, 2 + (i % 2));
     a.position.set(p.x, p.y); a.zIndex = 100 + i;
-    a.animationSpeed = anim === "walk" ? 0.15 : 0.06; a.play();
+    a.animationSpeed = { idle: 0.06, walk: 0.15, sit: 0.06, jump: 0.16 }[anim]; a.play();
     world.addChild(a);
   });
 

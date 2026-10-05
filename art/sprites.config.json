@@ -1,58 +1,167 @@
 {
   "pixelsPerMeter": 90.5097,
-  "camera": { "elevationDeg": 30, "azimuthDeg": 45, "distance": 20 },
-  "directions": { "sw": 0, "se": 90, "ne": 180, "nw": 270 },
+  "camera": {
+    "elevationDeg": 30,
+    "azimuthDeg": 45,
+    "distance": 20
+  },
+  "directions": {
+    "sw": 0,
+    "se": 90,
+    "ne": 180,
+    "nw": 270
+  },
   "sprites": [
     {
       "name": "tile_grass",
-      "include": ["Tile_Grass"],
-      "anchorWorld": [0, 0, 0],
-      "size": [128, 96],
-      "anchorPx": [64, 40]
+      "include": [
+        "Tile_Grass"
+      ],
+      "anchorWorld": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        128,
+        96
+      ],
+      "anchorPx": [
+        64,
+        40
+      ]
     },
     {
       "name": "tile_soil",
-      "include": ["Tile_Soil", "Tile_Soil_Ridge0", "Tile_Soil_Ridge1", "Tile_Soil_Ridge2"],
-      "anchorWorld": [1, 0, 0],
-      "size": [128, 96],
-      "anchorPx": [64, 40]
+      "include": [
+        "Tile_Soil",
+        "Tile_Soil_Ridge0",
+        "Tile_Soil_Ridge1",
+        "Tile_Soil_Ridge2"
+      ],
+      "anchorWorld": [
+        1,
+        0,
+        0
+      ],
+      "size": [
+        128,
+        96
+      ],
+      "anchorPx": [
+        64,
+        40
+      ]
     },
     {
       "name": "farmer_lv1",
-      "include": ["Farmer"],
+      "include": [
+        "Farmer"
+      ],
       "rotate": "Farmer",
       "anchorObject": "Farmer",
-      "size": [128, 128],
-      "anchorPx": [64, 112],
-      "directions": ["sw", "se", "ne", "nw"],
-      "anims": { "idle": [1, 48, 4], "walk": [101, 124, 6] }
+      "size": [
+        128,
+        160
+      ],
+      "anchorPx": [
+        64,
+        144
+      ],
+      "directions": [
+        "sw",
+        "se",
+        "ne",
+        "nw"
+      ],
+      "anims": {
+        "idle": [
+          1,
+          48,
+          4
+        ],
+        "walk": [
+          101,
+          124,
+          6
+        ],
+        "sit": [
+          201,
+          248,
+          4
+        ],
+        "jump": [
+          301,
+          324,
+          8
+        ]
+      }
     },
     {
       "name": "prop_watering_can",
-      "include": ["WateringCan"],
+      "include": [
+        "WateringCan"
+      ],
       "rotate": "WateringCan",
       "anchorObject": "WateringCan",
-      "size": [64, 64],
-      "anchorPx": [32, 50],
-      "directions": ["sw", "se", "ne", "nw"]
+      "size": [
+        64,
+        64
+      ],
+      "anchorPx": [
+        32,
+        50
+      ],
+      "directions": [
+        "sw",
+        "se",
+        "ne",
+        "nw"
+      ]
     },
     {
       "name": "prop_pickaxe",
-      "include": ["Pickaxe"],
+      "include": [
+        "Pickaxe"
+      ],
       "rotate": "Pickaxe",
       "anchorObject": "Pickaxe",
-      "size": [96, 96],
-      "anchorPx": [48, 84],
-      "directions": ["sw", "se", "ne", "nw"]
+      "size": [
+        96,
+        96
+      ],
+      "anchorPx": [
+        48,
+        84
+      ],
+      "directions": [
+        "sw",
+        "se",
+        "ne",
+        "nw"
+      ]
     },
     {
       "name": "prop_tractor",
-      "include": ["Tractor"],
+      "include": [
+        "Tractor"
+      ],
       "rotate": "Tractor",
       "anchorObject": "Tractor",
-      "size": [256, 192],
-      "anchorPx": [128, 140],
-      "directions": ["sw", "se", "ne", "nw"]
+      "size": [
+        256,
+        192
+      ],
+      "anchorPx": [
+        128,
+        140
+      ],
+      "directions": [
+        "sw",
+        "se",
+        "ne",
+        "nw"
+      ]
     }
   ]
 }

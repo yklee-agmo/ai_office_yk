@@ -66,9 +66,10 @@ part("Farmer_SproutStem", cyl(0.012, 0.09, 6), "grass_dark", C, sprout, offset=(
 for s, x, a in (("L", 0.045, -30), ("R", -0.045, 30)):
     part(f"Farmer_SproutLeaf{s}", ico(0.045, 1, scale=(1.6, 0.35, 0.8)), "grass", C, sprout, (x, 0, 0.09), rot=(0, a, 0))
 
-# animation: idle 1-48, walk 101-124 (see art/STYLE_GUIDE.md)
+# animation: idle 1-48, walk 101-124, sit 201-248, jump 301-324 (see art/STYLE_GUIDE.md)
 O = bpy.data.objects
-PARTS = ["Farmer_Body", "Farmer_Head", "Farmer_LegL", "Farmer_LegR", "Farmer_ArmL", "Farmer_ArmR"]
+PARTS = ["Farmer_Body", "Farmer_Head", "Farmer_LegL", "Farmer_LegR", "Farmer_ArmL", "Farmer_ArmR",
+         "Farmer_BootL", "Farmer_BootR"]
 base = {n: tuple(O[n].location) for n in PARTS}
 for n in PARTS:
     O[n].animation_data_clear()
@@ -103,6 +104,40 @@ key(107, passing)
 key(113, walk(-1))
 key(119, passing)
 key(125, walk(1))
+
+
+# sit: 201-248 — sitting on a seat 0.24 m high (chair, sofa, bench), breathing loop
+def sit(breath=0.0, tilt=0):
+    return {"Farmer_Body": (0, 0, 0, -0.02 + breath),
+            "Farmer_LegL": (-80, 0, 0, -0.02), "Farmer_LegR": (-80, 0, 0, -0.02),
+            "Farmer_BootL": (75, 0, 0, 0), "Farmer_BootR": (75, 0, 0, 0),  # knees bent, boots hang
+            "Farmer_ArmL": (-28, 0, 4, 0), "Farmer_ArmR": (-28, 0, -4, 0),
+            "Farmer_Head": (0, tilt, 0, 0)}
+
+
+key(201, sit())
+key(213, sit(0.01, 4))
+key(225, sit())
+key(237, sit(0.01, -4))
+key(249, sit())
+
+
+# jump: 301-324 — crouch, launch, apex (arms up), land, recover (Lv UP / 작업 완료)
+def lift(dz, legs=(0, 0), swing=0, cheer=0, squash=0.0):
+    """swing: arms forward/back (X rot), cheer: arms raised out to the sides like '만세' (Y rot)."""
+    return {"Farmer_Body": (0, 0, 0, dz + squash),
+            "Farmer_LegL": (legs[0], 0, 0, dz), "Farmer_LegR": (legs[1], 0, 0, dz),
+            "Farmer_ArmL": (swing, -cheer, 0, 0), "Farmer_ArmR": (swing, cheer, 0, 0)}
+
+
+key(301, {})
+key(304, lift(0, swing=30, squash=-0.045))
+key(307, lift(0.12, legs=(10, -10), cheer=120))
+key(310, lift(0.24, legs=(-20, 15), cheer=155))
+key(313, lift(0.24, legs=(-20, 15), cheer=155))
+key(316, lift(0.1, legs=(5, -5), cheer=100))
+key(319, lift(0, swing=15, squash=-0.04))
+key(325, {})
 for n in PARTS:
     O[n].rotation_euler = (0, 0, 0)
     O[n].location = base[n]

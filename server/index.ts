@@ -571,6 +571,17 @@ route("POST", "/api/accounts/mode", true, async (req, res) => {
   pushAccounts();
   json(res, 200, { ok: true });
 });
+route("POST", "/api/accounts/label", true, async (req, res) => {
+  const body = JSON.parse(await readBody(req)) as { name?: string; label?: string };
+  if (typeof body.name !== "string" || typeof body.label !== "string") return json(res, 400, { error: "name and label required" });
+  try {
+    accounts.setLabel(body.name, body.label);
+  } catch (e) {
+    return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
+  pushAccounts();
+  json(res, 200, { ok: true });
+});
 route("GET", "/api/sessions/:id/events", false, (_req, res, [id]) => json(res, 200, store.events(decodeURIComponent(id))));
 /** 최근 기록: the session's questions and answers, newest first (from its Claude Code transcript) */
 route("GET", "/api/sessions/:id/turns", false, (_req, res, [id]) => json(res, 200, readTurns(sessions.get(decodeURIComponent(id))?.transcript)));

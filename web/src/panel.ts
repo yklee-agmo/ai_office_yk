@@ -25,6 +25,8 @@ export interface PanelApi {
   switchAccount?(sessionId: string, account: string): Promise<void>;
   /** account choices for the picker (see accounts.ts accountOptions) */
   accountOptions?(current: string | null): { name: string; label: string; disabled: boolean }[];
+  /** display name of an account (its label, else the folder name) */
+  accountLabel?(name: string): string;
   /** 퇴근하기: no body = checklist only (GET), with a body = check, fix / force and clock out (POST) */
   checkout?(sessionId: string, body?: { fix?: boolean; force?: boolean; notion?: boolean }): Promise<CheckoutResult>;
   /** Notion daily log: preview (markdown) and send after approval */
@@ -227,7 +229,7 @@ export class DetailPanel {
 
   private accountHtml(s: WideSession): string {
     const current = s.account ?? "default";
-    let html = `<section class="dp-sec dp-acct"><h3>Claude 계정</h3><div>${esc(current)}</div>`;
+    let html = `<section class="dp-sec dp-acct"><h3>Claude 계정</h3><div>${esc(this.api.accountLabel?.(current) ?? current)}</div>`;
     const canSwitch = this.api.switchAccount && this.api.accountOptions && !ACTIVE_STATES.has(s.state)
       && (s.state === "resting" || s.managed === true);
     if (canSwitch) {

@@ -4,6 +4,13 @@ import type { AccountView, SwitchMode } from "../../shared/types.ts";
 
 export interface AccountsApi {
   setMode(mode: SwitchMode): Promise<void>;
+  /** display name; "" = back to the folder name */
+  setLabel(name: string, label: string): Promise<void>;
+}
+
+/** what the UI shows for an account: its label, else the folder name */
+export function accountName(a: Pick<AccountView, "name" | "label">): string {
+  return a.label || a.name;
 }
 
 const REFRESH_MS = 30_000;
@@ -50,7 +57,7 @@ export function accountOptions(
   const opts = accounts.map((a) => {
     const limited = isLimited(a, now);
     const state = !a.loggedIn ? "로그인 필요" : limited ? `⏳ ${untilText(a.limitedUntil as number)}까지` : "사용 가능";
-    const parts = [a.name];
+    const parts = [accountName(a)];
     if (a.loggedIn) parts.push(planLabel(a));
     parts.push(state);
     const label = parts.join(" · ") + (a.name === current ? " (현재)" : "");
@@ -84,6 +91,10 @@ export class AccountsPanel {
   private accounts: AccountView[] = [];
   private pending = false;
   private isOpen = false;
+  /** account whose name is being edited (the list is not re-rendered meanwhile) */
+  private editing: string | null = null;
+  /** live sessions per account on the floor being viewed: those accounts are shown as active */
+  private here = new Map<string, number>();
 
   constructor(slot: HTMLElement, api: AccountsApi) {
     this.api = api;
@@ -164,9 +175,17 @@ export class AccountsPanel {
     if (!this.pending) this.renderMode();
   }
 
+  /** accounts used by the live sessions of the floor on screen (call on floor change and session updates) */
+  setFloorUse(here: Map<string, number>): void {
+    const same = here.size === this.here.size && [...here].every(([k, v]) => this.here.get(k) === v);
+    if (same) return;
+    this.here = here;
+    this.refresh();
+  }
+
   private refresh() {
     this.renderSummary();
-    if (this.isOpen) this.renderList();
+    if (this.isOpen && !this.editing) this.renderList();
   }
 
   private toggle() {
@@ -185,6 +204,7 @@ export class AccountsPanel {
 
   private close() {
     this.isOpen = false;
+    this.editing = null;
     this.pop.hidden = true;
     this.btn.setAttribute("aria-expanded", "false");
   }
@@ -207,6 +227,14 @@ export class AccountsPanel {
     const limited = this.accounts.filter((a) => isLimited(a, now)).length;
     const loggedOut = this.accounts.some((a) => !a.loggedIn);
     const parts: (Node | string)[] = [`👤 계정 ${this.accounts.length}`];
+    // accounts working on this floor, in list order
+    const active = this.accounts.filter((a) => this.here.get(a.name));
+    for (const a of active.slice(0, 2)) {
+      const chip = el("span", "acc-sum-on", accountName(a));
+      chip.title = `이 층에서 ${accountName(a)} 계정 세션 ${this.here.get(a.name)}개`;
+      parts.push(chip);
+    }
+    if (active.length > 2) parts.push(el("span", "acc-sum-more", `+${active.length - 2}`));
     if (limited) parts.push(el("span", "acc-sum-lim", ` · ⏳${limited}`));
     if (loggedOut) {
       const dot = el("span", "acc-reddot");
@@ -225,10 +253,17 @@ export class AccountsPanel {
       return;
     }
     for (const a of this.accounts) {
-      const li = el("li", "acc-row");
+      const onFloor = this.here.get(a.name) ?? 0;
+      const li = el("li", "acc-row" + (onFloor ? " here" : ""));
       const top = el("div", "acc-row-top");
-      const name = el("span", "acc-name", a.name);
-      top.appendChild(name);
+      const name = el("span", "acc-name", accountName(a));
+      if (a.label) name.title = `폴더 이름: ${a.name}`;
+      const edit = el("button", "acc-edit", "✏️");
+      edit.type = "button";
+      edit.title = "표시 이름 바꾸기";
+      edit.setAttribute("aria-label", `${accountName(a)} 이름 바꾸기`);
+      edit.addEventListener("click", () => this.editName(a, name, edit));
+      top.append(name, edit);
       if (a.isDefault) top.appendChild(el("span", "acc-chip def", "기본"));
       const plan = el("span", "acc-chip plan" + (a.loggedIn ? "" : " off"), planLabel(a));
       top.appendChild(plan);
@@ -242,11 +277,53 @@ export class AccountsPanel {
       const limited = isLimited(a, now);
       const st = el("span", "acc-status " + (!a.loggedIn ? "off" : limited ? "lim" : "ok"),
         a.loggedIn ? statusText(a) : "사용 불가");
-      bottom.append(st, el("span", "acc-sessions", `세션 ${a.sessions}`));
+      const count = el("span", "acc-sessions");
+      if (onFloor) count.append(el("span", "acc-here", `이 층 ${onFloor}`), " · ");
+      count.append(`전체 ${a.sessions}`);
+      bottom.append(st, count);
 
       li.append(top, sub, bottom);
       this.list.appendChild(li);
     }
+  }
+
+  /** inline rename: Enter saves, Esc / blur without change cancels, empty = folder name */
+  private editName(a: AccountView, name: HTMLElement, edit: HTMLElement) {
+    this.editing = a.name;
+    const input = el("input", "acc-name-input");
+    input.value = accountName(a);
+    input.maxLength = 30;
+    input.placeholder = a.name;
+    input.setAttribute("aria-label", "계정 표시 이름");
+    name.replaceWith(input);
+    edit.hidden = true;
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = async (save: boolean) => {
+      if (done) return;
+      done = true;
+      const text = input.value.trim();
+      if (save && text !== accountName(a)) {
+        input.disabled = true;
+        try {
+          await this.api.setLabel(a.name, text);
+          a.label = text && text !== a.name ? text : null; // the server push follows
+        } catch (e) {
+          this.err.textContent = `이름을 바꾸지 못했어요: ${e instanceof Error ? e.message : String(e)}`;
+          this.err.hidden = false;
+        }
+      }
+      this.editing = null;
+      this.renderSummary();
+      this.renderList();
+    };
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation(); // Esc must not close the whole popover
+      if (e.key === "Enter") void finish(true);
+      else if (e.key === "Escape") void finish(false);
+    });
+    input.addEventListener("blur", () => void finish(true));
   }
 
   private renderMode() {

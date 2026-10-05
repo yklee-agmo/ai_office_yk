@@ -121,7 +121,10 @@ export interface SearchHit {
 
 /** A Claude Code account = one config dir (CLAUDE_CONFIG_DIR). "default" is ~/.claude. */
 export interface AccountView {
+  /** folder name (default / ~/.ai-office/accounts/<name>): the id sessions and the API use */
   name: string;
+  /** display name set in the web UI (null = show name) */
+  label: string | null;
   configDir: string;
   isDefault: boolean;
   /** credentials file present */

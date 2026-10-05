@@ -78,11 +78,31 @@ export class Accounts {
     return this.dirs().find((a) => a.name === name)?.dir;
   }
 
-  /** Account of a hook event, from the CLAUDE_CONFIG_DIR the hook saw. */
+  /**
+   * Account of a hook event, from the CLAUDE_CONFIG_DIR the hook saw. A config dir the office does not
+   * manage (e.g. a user's own `CLAUDE_CONFIG_DIR=~/.claude-account2 claude` alias) is matched by the
+   * email it is logged in with; otherwise it counts as default.
+   */
   nameForConfigDir(dir: string | null | undefined): string {
     if (!dir) return DEFAULT_ACCOUNT;
     const k = pathKey(dir).toLowerCase();
-    return this.dirs().find((a) => pathKey(a.dir).toLowerCase() === k)?.name ?? DEFAULT_ACCOUNT;
+    const all = this.dirs();
+    const exact = all.find((a) => pathKey(a.dir).toLowerCase() === k);
+    if (exact) return exact.name;
+    const email = this.email(dir)?.toLowerCase();
+    if (!email) return DEFAULT_ACCOUNT;
+    return all.find((a) => !a.isDefault && this.email(a.dir)?.toLowerCase() === email)?.name ?? DEFAULT_ACCOUNT;
+  }
+
+  /** logged-in email of a non-default config dir; cached briefly since every hook event asks */
+  private emails = new Map<string, { email: string | null; at: number }>();
+  private email(dir: string, now = Date.now()): string | null {
+    const hit = this.emails.get(dir);
+    if (hit && now - hit.at < 60_000) return hit.email;
+    const acct = (readJson(path.join(dir, ".claude.json"))?.oauthAccount ?? null) as { emailAddress?: string } | null;
+    const email = acct?.emailAddress ?? null;
+    this.emails.set(dir, { email, at: now });
+    return email;
   }
 
   private info(dir: string, isDefault: boolean) {
@@ -106,9 +126,28 @@ export class Accounts {
     return null;
   }
 
+  private labels(): Record<string, string> {
+    return JSON.parse(this.store.getSetting("accountLabels") ?? "{}") as Record<string, string>;
+  }
+
+  /**
+   * Display name of an account, shown in the web UI. Only a label: the folder (and so CLAUDE_CONFIG_DIR,
+   * aliases and the sessions' account) keeps its name. Empty = back to the folder name.
+   */
+  setLabel(name: string, label: string) {
+    if (!this.dirs().some((a) => a.name === name)) throw new Error(`unknown account: ${name}`);
+    const text = label.replace(/\s+/g, " ").trim();
+    if (text.length > 30) throw new Error("label must be 30 characters or fewer");
+    const labels = this.labels();
+    if (text && text !== name) labels[name] = text;
+    else delete labels[name];
+    this.store.setSetting("accountLabels", JSON.stringify(labels));
+  }
+
   list(sessions: SessionView[], now = Date.now()): AccountView[] {
+    const labels = this.labels();
     return this.dirs().map(({ name, dir, isDefault }) => ({
-      name, configDir: dir, isDefault, ...this.info(dir, isDefault),
+      name, label: labels[name] ?? null, configDir: dir, isDefault, ...this.info(dir, isDefault),
       limitedUntil: this.limitedUntil(name, now),
       sessions: sessions.filter((s) => s.state !== "ended" && (s.account ?? DEFAULT_ACCOUNT) === name).length,
     }));

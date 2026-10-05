@@ -21,6 +21,11 @@
   display: flex; flex-direction: column; gap: 2px; }
 .acc-row-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .acc-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.acc-edit { border: 0; background: none; padding: 0 2px; font-size: 12px; cursor: pointer; opacity: .45; line-height: 1; }
+.acc-edit:hover, .acc-edit:focus-visible { opacity: 1; }
+.acc-edit[hidden] { display: none; }
+.acc-name-input { font: inherit; font-weight: 700; min-width: 0; width: 12em; padding: 1px 6px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
 .acc-row-sub { min-width: 0; }
 .acc-email { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; }
@@ -61,3 +66,15 @@
 @media (max-width: 720px) {
   .acc-pop { left: 12px !important; right: 12px; width: calc(100vw - 24px); }
 }
+
+/* accounts working on the floor on screen */
+.acc-sum-on { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 0 8px 0 6px;
+  border-radius: 999px; background: #e3f2df; color: #3f7a3a; font-size: 12px; font-weight: 700; max-width: 9em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-sum-on::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #4caf50;
+  box-shadow: 0 0 0 2px #4caf5033; }
+.acc-sum-more { margin-left: 4px; color: var(--muted); font-size: 12px; }
+.acc-row.here { background: #eef8eb; border-color: #9fd49a; box-shadow: inset 3px 0 0 #4caf50; }
+.acc-row.here .acc-name::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px;
+  border-radius: 50%; background: #4caf50; vertical-align: middle; }
+.acc-here { color: #3f7a3a; font-weight: 700; }

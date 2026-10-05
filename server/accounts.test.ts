@@ -67,3 +67,37 @@ test("hook config dirs map to account names", () => {
   assert.equal(accounts.configDir("default"), undefined);
   fs.rmSync(base, { recursive: true, force: true });
 });
+
+test("an unmanaged config dir maps to the account logged in with the same email", () => {
+  const { accounts, home, base } = setup();
+  const meta = (email: string) => JSON.stringify({ oauthAccount: { emailAddress: email } });
+  fs.writeFileSync(path.join(home, "accounts", "second", ".claude.json"), meta("me@work.example"));
+  const own = path.join(base, "claude-account2"); // the user's own alias dir, not under ~/.ai-office
+  fakeAccount(own, "team");
+  fs.writeFileSync(path.join(own, ".claude.json"), meta("Me@Work.example"));
+  assert.equal(accounts.nameForConfigDir(own), "second");
+  const other = path.join(base, "claude-other");
+  fakeAccount(other, "max");
+  fs.writeFileSync(path.join(other, ".claude.json"), meta("someone@else.example"));
+  assert.equal(accounts.nameForConfigDir(other), "default");
+  assert.equal(accounts.nameForConfigDir(path.join(base, "missing")), "default");
+  fs.rmSync(base, { recursive: true, force: true });
+});
+
+test("display labels: set, shown in the list, cleared by empty or the folder name", () => {
+  const { accounts, base } = setup();
+  const label = (n: string) => accounts.list([]).find((a) => a.name === n)?.label;
+  assert.equal(label("second"), null);
+  accounts.setLabel("second", "  회사   계정 ");
+  assert.equal(label("second"), "회사 계정");
+  assert.equal(accounts.nameForConfigDir(accounts.configDir("second")), "second", "the id does not change");
+  accounts.setLabel("default", "개인");
+  assert.equal(label("default"), "개인");
+  accounts.setLabel("second", "");
+  assert.equal(label("second"), null);
+  accounts.setLabel("default", "default");
+  assert.equal(label("default"), null);
+  assert.throws(() => accounts.setLabel("nope", "x"), /unknown account/);
+  assert.throws(() => accounts.setLabel("second", "x".repeat(31)), /30/);
+  fs.rmSync(base, { recursive: true, force: true });
+});

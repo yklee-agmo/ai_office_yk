@@ -1,6 +1,6 @@
 import { Application } from "pixi.js";
 import type { AccountView, FloorView, ServerMessage, SessionView } from "../../shared/types.ts";
-import { AccountsPanel, accountOptions } from "./accounts.ts";
+import { AccountsPanel, accountName, accountOptions } from "./accounts.ts";
 import { loadArt } from "./assets.ts";
 import { FloorBar } from "./floorbar.ts";
 import { LaunchDialog } from "./launch.ts";
@@ -72,6 +72,7 @@ async function main() {
     refreshPr: async (id) => void (await fetch(`/api/sessions/${sid(id)}/pr`)),
     switchAccount: async (id, account) => void (await api.post(`/api/sessions/${sid(id)}/switch`, { account })),
     accountOptions: (current) => accountOptions(accountList, current),
+    accountLabel: (name) => { const a = accountList.find((x) => x.name === name); return a ? accountName(a) : name; },
     commitCard: {
       changes: (id) => api.get(`/api/sessions/${sid(id)}/changes`),
       commit: (id, files, message) => api.post(`/api/sessions/${sid(id)}/commit`, { files, message }),
@@ -83,6 +84,7 @@ async function main() {
   let accountList: AccountView[] = [];
   const accountsPanel = new AccountsPanel($("accounts"), {
     setMode: async (mode) => void (await api.post("/api/accounts/mode", { mode })),
+    setLabel: async (name, label) => void (await api.post("/api/accounts/label", { name, label })),
   });
   const panel = new DetailPanel(document.body, panelApi);
   office.onSelect = (s) => panel.show(s);
@@ -122,6 +124,13 @@ async function main() {
     const list = sessions().filter((s) => s.state !== "ended");
     const here = list.filter((s) => s.floor === office.currentFloor).length;
     $("count").textContent = `이 층 ${here} · 전체 ${list.length}`;
+    const use = new Map<string, number>();
+    for (const s of list) {
+      if (s.floor !== office.currentFloor) continue;
+      const a = s.account ?? "default";
+      use.set(a, (use.get(a) ?? 0) + 1);
+    }
+    accountsPanel.setFloorUse(use);
     $("empty").style.display = list.length ? "none" : "block";
     bar.render(floors, sessions());
   };

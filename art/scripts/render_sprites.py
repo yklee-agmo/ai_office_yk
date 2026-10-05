@@ -177,6 +177,131 @@ def render_sprite(scene, cam, cfg, spec, out_dir, tmp):
     print(f"[sprites] {name}: {len(frames_meta)} frames -> {png} ({W}x{H})")
 
 
+def project(scene, cam, co, w, h):
+    """World point -> pixel (from top-left) in the current camera frame."""
+    from bpy_extras.object_utils import world_to_camera_view
+    v = world_to_camera_view(scene, cam, Vector(co))
+    return v.x * w, (1 - v.y) * h
+
+
+def pack_shelves(sizes, max_w=2048, pad=2):
+    """Simple shelf packing. sizes: list of (w, h). Returns positions and atlas size."""
+    order = sorted(range(len(sizes)), key=lambda i: -sizes[i][1])
+    pos, x, y, shelf_h, W = [None] * len(sizes), 0, 0, 0, 0
+    for i in order:
+        w, h = sizes[i]
+        if x + w > max_w:
+            x, y, shelf_h = 0, y + shelf_h + pad, 0
+        pos[i] = (x, y)
+        x += w + pad
+        shelf_h = max(shelf_h, h)
+        W = max(W, x)
+    return pos, (W, y + shelf_h)
+
+
+def save_rgba(arr, path):
+    """arr: HxWx4 top-to-bottom rows."""
+    h, w = arr.shape[:2]
+    img = bpy.data.images.new(os.path.basename(path), w, h, alpha=True)
+    img.pixels.foreach_set(np.ascontiguousarray(arr[::-1]).ravel())
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def render_floor(scene, cam, cfg, spec, out_dir, tmp):
+    """Floor = one background image (everything, with shadows) + every top-level object in the
+    props collection rendered alone in the same camera (others as holdout), cropped and packed,
+    + spot coordinates. The app draws props over the background, sorted with the characters."""
+    name = spec["name"]
+    w, h = spec["size"]
+    setup_render(scene, w, h)
+    place_camera(cam, cfg, Vector(spec["anchorWorld"]), w, h)
+    set_shift(cam, spec["anchorPx"], w, h)
+    r = scene.render
+    hidden = {o: o.hide_render for o in scene.objects}
+    holdout = {o: getattr(o, "is_holdout", False) for o in scene.objects}
+
+    # 1) background: base + props together so shadows and occlusion are baked in
+    show = set()
+    for cname in spec["base"] + [spec["props"]]:
+        show |= set(bpy.data.collections[cname].all_objects)
+    for o in scene.objects:
+        if o.type not in ("CAMERA", "LIGHT"):
+            o.hide_render = o not in show
+    r.use_border = False
+    scene.render.filepath = os.path.join(out_dir, f"{name}_base.png")
+    bpy.ops.render.render(write_still=True)
+
+    # 2) props: each top-level object alone, everything else held out
+    props = [o for o in bpy.data.collections[spec["props"]].objects if o.parent is None]
+    pad = spec.get("padding", 4)
+    crops, meta = [], []
+    for prop in props:
+        keep = with_children([prop.name])
+        for o in show:
+            o.is_holdout = o not in keep
+        xs, ys = [], []
+        for o in keep:
+            if o.type != "MESH":
+                continue
+            for c in o.bound_box:
+                px, py = project(scene, cam, o.matrix_world @ Vector(c), w, h)
+                xs.append(px)
+                ys.append(py)
+        x0, x1 = max(0, int(min(xs)) - pad), min(w, int(math.ceil(max(xs))) + pad)
+        y0, y1 = max(0, int(min(ys)) - pad), min(h, int(math.ceil(max(ys))) + pad)
+        r.use_border, r.use_crop_to_border = True, True
+        r.border_min_x, r.border_max_x = x0 / w, x1 / w
+        r.border_min_y, r.border_max_y = (h - y1) / h, (h - y0) / h
+        arr = render_to_array(scene, os.path.join(tmp, f"{prop.name}.png"))[::-1]  # top-to-bottom
+        ch, cw = arr.shape[:2]
+        sx, sy = project(scene, cam, prop.matrix_world.translation, w, h)
+        crops.append(arr)
+        meta.append({"name": prop.name, "x": x0, "y": y0, "w": cw, "h": ch,
+                     "sortY": round(sy, 1), "anchor": [round(sx, 1), round(sy, 1)],
+                     "grid": [round(prop.location.x, 3), round(prop.location.y, 3)]})
+        print(f"[floor] prop {prop.name} {cw}x{ch}")
+    r.use_border = False
+    for o, v in holdout.items():
+        o.is_holdout = v
+    for o, v in hidden.items():
+        o.hide_render = v
+
+    positions, (AW, AH) = pack_shelves([(m["w"], m["h"]) for m in meta])
+    atlas = np.zeros((AH, AW, 4), dtype=np.float32)
+    for m, arr, (ax, ay) in zip(meta, crops, positions):
+        atlas[ay:ay + m["h"], ax:ax + m["w"]] = arr
+        m["frame"] = {"x": ax, "y": ay, "w": m["w"], "h": m["h"]}
+    save_rgba(atlas, os.path.join(out_dir, f"{name}_props.png"))
+
+    # 3) spots + grid projection (so the app can convert grid <-> screen)
+    spots = []
+    for o in bpy.data.collections[spec["spots"]].objects:
+        px, py = project(scene, cam, o.matrix_world.translation, w, h)
+        spots.append({"name": o.name, "zone": o.get("zone"), "pose": o.get("pose"), "dir": o.get("dir"),
+                      "note": o.get("note"), "grid": [round(o.location.x, 3), round(o.location.y, 3)],
+                      "px": [round(px, 1), round(py, 1)]})
+    o0 = project(scene, cam, (0, 0, 0), w, h)
+    ox = project(scene, cam, (1, 0, 0), w, h)
+    oy = project(scene, cam, (0, 1, 0), w, h)
+    oz = project(scene, cam, (0, 0, 1), w, h)
+    data = {
+        "base": {"image": f"{name}_base.png", "w": w, "h": h},
+        "props": {"image": f"{name}_props.png", "w": AW, "h": AH, "items": meta},
+        "grid": {"origin": [round(v, 3) for v in o0],
+                 "x": [round(ox[0] - o0[0], 4), round(ox[1] - o0[1], 4)],
+                 "y": [round(oy[0] - o0[0], 4), round(oy[1] - o0[1], 4)],
+                 "z": [round(oz[0] - o0[0], 4), round(oz[1] - o0[1], 4)]},
+        "zones": spec.get("zones", {}),
+        "spots": sorted(spots, key=lambda s: s["name"]),
+    }
+    with open(os.path.join(out_dir, f"{name}.json"), "w", encoding="utf-8", newline="\n") as fp:
+        json.dump(data, fp, ensure_ascii=False, indent=1)
+    print(f"[sprites] {name}: base {w}x{h}, {len(meta)} props -> atlas {AW}x{AH}, {len(spots)} spots")
+
+
 def main():
     args = parse_args()
     with open(args["config"], encoding="utf-8") as fp:
@@ -189,7 +314,10 @@ def main():
         for spec in cfg["sprites"]:
             if args["only"] and spec["name"] not in args["only"]:
                 continue
-            render_sprite(scene, cam, cfg, spec, args["out"], tmp)
+            if spec.get("type") == "floor":
+                render_floor(scene, cam, cfg, spec, args["out"], tmp)
+            else:
+                render_sprite(scene, cam, cfg, spec, args["out"], tmp)
     scene.frame_set(frame0)
 
 

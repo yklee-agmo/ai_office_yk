@@ -106,14 +106,51 @@ Blender 재질 이름은 `P_<키>`. 새 색이 필요하면 이 표와 재질을
 - 캐릭터는 뼈대(armature) 대신 **부위별 오브젝트 계층**(몸통·머리·팔·다리)으로 움직인다. 가볍고 수정이 쉽다.
   - 피벗: 다리 = 엉덩이, 팔 = 어깨, 머리 = 목.
 
-## 7. 이름 규칙
+## 7. 층(Floor) 구성 — A1
+
+기준 파일: `art/blender/a1_floor.blend` · 빌드: `art/scripts/build_floor.py` · 렌더 설정: `art/floor.config.json`
+
+| 구역 | 격자 범위 (m) | 화면 위치 | 바닥 | 주요 물건 |
+|---|---|---|---|---|
+| 🌱 농장 | x 0–6, y 6–12 | 위 | 잔디 | 밭 3줄(새싹·양배추·당근), 허수아비, 물통, 울타리 |
+| 🏢 사무공간 | x 6–12, y 6–12 | 오른쪽 | 나무 | 뒷벽(창문, 화이트보드, 게시판), 노트북 책상 3, Lv3 듀얼모니터 책상 1 |
+| ☕ 휴게실 | x 0–6, y 0–6 | 왼쪽 | 따뜻한 베이지 | 뒷벽(창문, **엘리베이터 + 층 표지**), 소파, 러그, 커피머신, 안마의자 |
+| 🌳 야외 | x 6–12, y 0–6 | 앞 | 잔디 | 그늘나무, 벤치, 디딤돌, 꽃 |
+
+- 층 크기 12×12m → 화면 1600×1050 px. 격자 (6,6)이 화면 (800,560).
+- 벽은 뒤쪽 두 변에만 둔다 (사무공간 y=12, 휴게실 x=0). 앞쪽은 열린 단면.
+- 구역 경계: 울타리(농장), 생울타리(야외). 경계마다 1m 통로를 비워 캐릭터가 지나갈 수 있게 한다.
+- **나무처럼 키 큰 물건은 앞쪽 모서리 근처에만** 둔다 (뒤 구역을 가리지 않게).
+
+**렌더 방식 (층)**
+- `floor_a_base.png`: 바닥·벽·가구 전부를 그림자와 함께 한 장으로.
+- `floor_a_props.png`: `FLOOR_Props`의 각 물건을 같은 카메라로 따로 렌더해 잘라낸 아틀라스. 다른 물건은 holdout 처리돼 가려진 부분이 비어 있다.
+- 앱은 배경 위에 가구 스프라이트를 `sortY`(바닥 기준점의 화면 y)로, 캐릭터를 발 위치 y로 함께 정렬해 그린다.
+- 울타리·생울타리 같은 긴 물건은 **1m 단위로 쪼개** 정렬 오류를 막는다.
+
+**캐릭터 자리(spot)** — `FLOOR_Spots`의 Empty, JSON `spots`로 내보냄
+
+| pose | 쓰는 곳 | 동작 |
+|---|---|---|
+| work | 농장 밭 사이 통로 6곳 | 물주기/곡괭이 (A2) |
+| tractor | 농장 통로 시작점 | Lv3 트랙터 |
+| sit | 사무 책상 4, 소파 2, 안마의자 1, 벤치 2 | sit |
+| stand | 화이트보드·게시판 앞, 커피머신 앞 | idle (A2 소품) |
+| walk / rest / park | 야외 산책 경로, 그늘, 트랙터 주차 | walk / idle |
+| enter | 엘리베이터 앞 | 세션 등장·퇴장 |
+| truck | 야외 앞쪽 | 출하 트럭 (A4) |
+
+- JSON `grid`: 격자→화면 변환 (`px = origin + x·gx + y·gy`, 1m = x(64,32) / y(64,−32) / z(0,−78.4)).
+- 확인 페이지: `web/public/sprites/floor.html`.
+
+## 8. 이름 규칙
 - Blender 오브젝트: `<그룹>_<부위>` (예: `Farmer_ArmL`, `Tile_Soil_Ridge0`)
 - 컬렉션: `TILES`, `CHAR_<이름>`, `PROP_<이름>`, `RIG_Camera_Light`
 - 스프라이트 시트: `<이름>.png` + `<이름>.json` (PixiJS spritesheet 형식)
   - 프레임 키: `<시트>_<동작>_<방향>_<번호>` (예: `farmer_lv1_walk_se_3`)
   - 애니메이션 키: `<시트>_<동작>_<방향>` (예: `farmer_lv1_idle_sw`)
 
-## 8. 렌더 방법
+## 9. 렌더 방법
 
 ```bash
 # Windows
@@ -127,3 +164,8 @@ blender -b art/blender/a0_style_guide.blend -P art/scripts/render_sprites.py -- 
 - 새 스프라이트는 `art/sprites.config.json`에 항목만 추가하면 된다 (포함할 오브젝트, 프레임 크기, 기준점, 방향, 동작 구간).
 - 결과 확인: `web/public/sprites`에서 `python -m http.server` 실행 후 `preview.html` 열기.
 - 현재 렌더 시간: 타일 2종 + 캐릭터 40프레임 약 1분.
+
+```bash
+# 층 렌더 (배경 + 가구 아틀라스 + spot JSON, 약 15초)
+blender -b art/blender/a1_floor.blend -P art/scripts/render_sprites.py -- --config art/floor.config.json --out web/public/sprites
+```

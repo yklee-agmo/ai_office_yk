@@ -17,6 +17,10 @@ PALETTE = {
     "mint": "#9ED9C3", "mint_dark": "#7FC2AB", "hair": "#6B5344", "boot": "#F4B183",
     "steel": "#B8C2CC", "tractor": "#F08C7E", "tractor_dark": "#D9746A", "sky": "#8EC9E8",
     "coral": "#F28C8C", "white": "#FBFAF6",
+    "wood_dark": "#B98F6A", "wall": "#EFE6D8", "wall_trim": "#D9CBB6", "glass": "#CFE8F2",
+    "leaf": "#8CC97F", "leaf_dark": "#6FAF6A", "trunk": "#A8805F", "stone": "#D8D2C8",
+    "rug": "#F3C6A5", "lavender": "#C9B6E4", "floor_warm": "#EAD8C3", "screen": "#4A5568",
+    "carrot": "#F4A261", "tomato": "#EF8A80",
 }
 
 

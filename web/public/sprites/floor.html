@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floor Preview</title>
+<style>
+  body { margin: 0; background: #f7f3ea; font-family: sans-serif; color: #5a5550; }
+  header { padding: 10px 16px; font-size: 14px; }
+  #stage { overflow: auto; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+</head>
+<body>
+<header>A1 층 미리보기 — 배경 + 가구 스프라이트(깊이 정렬) + 캐릭터 자리(spot)</header>
+<div id="stage"></div>
+<script>
+(async () => {
+  const floor = await (await fetch("./floor_a.json")).json();
+  const app = new PIXI.Application();
+  await app.init({ width: floor.base.w, height: floor.base.h, background: "#f7f3ea" });
+  document.getElementById("stage").appendChild(app.canvas);
+
+  const [baseTex, atlasTex, farmer, tractor] = await Promise.all([
+    PIXI.Assets.load(`./${floor.base.image}`),
+    PIXI.Assets.load(`./${floor.props.image}`),
+    PIXI.Assets.load("./farmer_lv1.json"),
+    PIXI.Assets.load("./prop_tractor.json"),
+  ]);
+  app.stage.addChild(new PIXI.Sprite(baseTex));
+
+  const world = new PIXI.Container();
+  world.sortableChildren = true;
+  app.stage.addChild(world);
+
+  // props over the background, sorted by their ground point
+  for (const it of floor.props.items) {
+    const f = it.frame;
+    const tex = new PIXI.Texture({ source: atlasTex.source, frame: new PIXI.Rectangle(f.x, f.y, f.w, f.h) });
+    const s = new PIXI.Sprite(tex);
+    s.position.set(it.x, it.y);
+    s.zIndex = it.sortY;
+    world.addChild(s);
+  }
+
+  // zone labels
+  const g = floor.grid;
+  const toPx = (x, y) => [g.origin[0] + x * g.x[0] + y * g.y[0], g.origin[1] + x * g.x[1] + y * g.y[1]];
+  for (const [key, z] of Object.entries(floor.zones)) {
+    const [x0, y0, x1, y1] = z.grid;
+    const [px, py] = toPx((x0 + x1) / 2, (y0 + y1) / 2);
+    const t = new PIXI.Text({ text: `${z.label} · ${z.state}`,
+      style: { fontSize: 15, fill: "#5a5550", fontWeight: "bold", stroke: { color: "#ffffff", width: 4 } } });
+    t.anchor.set(0.5); t.position.set(px, py); t.zIndex = 99999; t.alpha = 0.9;
+    world.addChild(t);
+  }
+
+  // a character on every spot, using the pose the spot asks for
+  const poseAnim = { sit: "sit", walk: "walk", work: "idle", stand: "idle", enter: "jump", rest: "idle" };
+  for (const sp of floor.spots) {
+    const [px, py] = sp.px;
+    if (sp.pose === "park" || sp.pose === "tractor") {
+      const t = new PIXI.Sprite(tractor.textures[`prop_tractor_${sp.dir}_0`]);
+      t.anchor.set(128 / 256, 140 / 192); t.position.set(px, py); t.zIndex = py;
+      world.addChild(t);
+      continue;
+    }
+    if (sp.pose === "truck") continue;
+    const anim = poseAnim[sp.pose] || "idle";
+    const a = new PIXI.AnimatedSprite(farmer.animations[`farmer_lv1_${anim}_${sp.dir}`]);
+    a.anchor.set(0.5, 144 / 160);
+    a.position.set(px, py); a.zIndex = py + 0.5;
+    a.animationSpeed = { idle: 0.06, walk: 0.15, sit: 0.06, jump: 0.16 }[anim];
+    a.gotoAndPlay(Math.floor(Math.random() * a.totalFrames));
+    world.addChild(a);
+  }
+})();
+</script>
+</body>
+</html>

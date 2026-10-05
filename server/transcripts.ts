@@ -240,3 +240,33 @@ export class SearchIndex {
     }));
   }
 }
+
+/** `a`: the last answer text of the turn (what the user reads); `steps`: the texts written on the way */
+export interface Turn { q: string; a: string; steps: string[]; ts: number; tools: string[] }
+const TURNS_TAIL_BYTES = 4 * 1024 * 1024;
+const ANSWER_MAX = 12_000;
+
+/**
+ * Question → answer pairs of a transcript, newest first (only the tail of a big file is read). The answer is
+ * every assistant text up to the next question; `tools` are the tools used on the way.
+ */
+export function readTurns(file: string | null | undefined, limit = 30): Turn[] {
+  if (!file || !fs.existsSync(file)) return [];
+  const size = fs.statSync(file).size;
+  // starting mid-file: the cut first line is not valid JSON and is skipped
+  const { messages } = readTranscript(file, Math.max(0, size - TURNS_TAIL_BYTES));
+  const out: Turn[] = [];
+  for (const m of messages) {
+    if (m.role === "user") out.push({ q: m.text, a: "", steps: [], ts: m.ts, tools: [] });
+    else if (out.length) {
+      const t = out[out.length - 1];
+      if (m.text) {
+        if (t.a) t.steps.push(t.a);
+        t.a = m.text;
+      }
+      for (const x of m.tools) if (!t.tools.includes(x)) t.tools.push(x);
+    }
+  }
+  const cut = (s: string) => (s.length > ANSWER_MAX ? `${s.slice(0, ANSWER_MAX)}\n\n…(생략)` : s);
+  return out.slice(-limit).reverse().map((t) => ({ ...t, a: cut(t.a), steps: t.steps.slice(-20).map((s) => cut(s)) }));
+}

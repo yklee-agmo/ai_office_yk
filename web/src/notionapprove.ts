@@ -1,5 +1,6 @@
 // Notion daily log: nothing goes up without a look first. The lines of each day are shown as markdown
 // (editable, with a rendered view), and only the approved text is sent.
+import { renderMarkdown } from "./markdown.ts";
 import { modal, notice } from "./modal.ts";
 
 export interface NotionGroup { date: string; ids: string[]; markdown: string }
@@ -12,30 +13,6 @@ export interface NotionApproveApi {
 
 function esc(v: string): string {
   return v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-/** Just enough markdown for daily-log lines: headings, bullets, **bold**, `code`. */
-export function renderMarkdown(md: string): string {
-  const inline = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
-  const out: string[] = [];
-  let list = false;
-  for (const raw of md.split("\n")) {
-    const line = raw.trimEnd();
-    const item = /^\s*[-*]\s+(.*)$/.exec(line);
-    if (item) {
-      if (!list) out.push("<ul>");
-      list = true;
-      out.push(`<li>${inline(item[1])}</li>`);
-      continue;
-    }
-    if (list) out.push("</ul>");
-    list = false;
-    const h = /^(#{1,3})\s+(.*)$/.exec(line);
-    if (h) out.push(`<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`);
-    else if (line) out.push(`<p>${inline(line)}</p>`);
-  }
-  if (list) out.push("</ul>");
-  return out.join("");
 }
 
 /** one day: markdown source / rendered view, switched by two small tabs */

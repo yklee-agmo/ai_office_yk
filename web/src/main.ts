@@ -64,7 +64,7 @@ async function main() {
     send: (ids, edits) => api.post("/api/notion/send", { ids, edits }),
   };
   const panelApi: PanelApi = {
-    fetchEvents: (id) => api.get(`/api/sessions/${sid(id)}/events`),
+    fetchTurns: (id) => api.get(`/api/sessions/${sid(id)}/turns`),
     sendMessage: async (id, text) => void (await api.post(`/api/sessions/${sid(id)}/message`, { text })),
     stop: async (id) => void (await api.post(`/api/sessions/${sid(id)}/stop`)),
     push: async (id) => void (await api.post(`/api/sessions/${sid(id)}/push`)),

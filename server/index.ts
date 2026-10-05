@@ -3,7 +3,8 @@
 //   GET  /api/events               Server-Sent Events: snapshot + updates
 //   GET  /api/sessions | /api/floors | /api/health
 //   GET  /api/token                per-start token for write requests (same-origin pages only)
-//   GET  /api/sessions/:id/events  recent hook events (detail panel timeline)
+//   GET  /api/sessions/:id/events  recent hook events
+//   GET  /api/sessions/:id/turns   questions and answers of the session (detail panel 최근 기록)
 //   POST /api/sessions             start a claude session from the web { floor, prompt, mode }   (token)
 //   POST /api/sessions/:id/message | /stop | /push                                             (token)
 //   GET  /api/sessions/:id/checkout  clock-out checklist; POST { fix?, force? } fixes and clocks out (token)
@@ -32,7 +33,7 @@ import { Harvest, MEDIA_MIME } from "./harvest.ts";
 import { Sessions } from "./sessions.ts";
 import type { HookPayload } from "./sessions.ts";
 import { OFFICE_HOME, Store } from "./store.ts";
-import { SearchIndex, sessionTitle } from "./transcripts.ts";
+import { readTurns, SearchIndex, sessionTitle } from "./transcripts.ts";
 
 export const PORT = Number(process.env.AI_OFFICE_PORT ?? 4848);
 const HOST = process.env.AI_OFFICE_HOST ?? "127.0.0.1";
@@ -571,6 +572,8 @@ route("POST", "/api/accounts/mode", true, async (req, res) => {
   json(res, 200, { ok: true });
 });
 route("GET", "/api/sessions/:id/events", false, (_req, res, [id]) => json(res, 200, store.events(decodeURIComponent(id))));
+/** 최근 기록: the session's questions and answers, newest first (from its Claude Code transcript) */
+route("GET", "/api/sessions/:id/turns", false, (_req, res, [id]) => json(res, 200, readTurns(sessions.get(decodeURIComponent(id))?.transcript)));
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");

@@ -3,16 +3,18 @@ import "./panel.css";
 import { CommitCard } from "./commitcard.ts";
 import { ask, modal, notice } from "./modal.ts";
 import { approveNotion } from "./notionapprove.ts";
+import { renderMarkdown } from "./markdown.ts";
 import type { NotionApproveApi } from "./notionapprove.ts";
 import type { ModalRow } from "./modal.ts";
 import type { CommitApi } from "./commitcard.ts";
 import { LEVEL_RULES } from "../../shared/types.ts";
 import type { ApprenticeKind, CheckoutItem, CheckoutResult, PrView, SessionView } from "../../shared/types.ts";
 
-export interface EventRow { event: string; tool: string | null; ts: number }
+/** one question of the session and its answer (GET /api/sessions/:id/turns) */
+export interface TurnRow { q: string; a: string; steps?: string[]; ts: number; tools: string[] }
 
 export interface PanelApi {
-  fetchEvents(sessionId: string): Promise<EventRow[]>;
+  fetchTurns(sessionId: string): Promise<TurnRow[]>;
   sendMessage?(sessionId: string, text: string): Promise<void>;
   stop?(sessionId: string): Promise<void>;
   push?(sessionId: string): Promise<void>;
@@ -50,19 +52,10 @@ const STATE_LABEL: Record<string, string> = {
   idle: "대기", thinking: "계획/대화", working: "작업 중", waiting: "확인 필요", done: "완료 후 대기",
   resting: "휴식", ended: "종료",
 };
-const EVENT_LABEL: Record<string, string> = {
-  SessionStart: "시작", UserPromptSubmit: "지시 받음", PreToolUse: "도구 실행", PostToolUse: "도구 완료",
-  PostToolUseFailure: "도구 실패", PermissionRequest: "승인 요청", Notification: "알림",
-  SubagentStart: "견습생 투입", SubagentStop: "견습생 복귀", Stop: "턴 완료", StopFailure: "오류", SessionEnd: "종료",
-};
-const EVENT_TONE: Record<string, string> = {
-  PostToolUseFailure: "bad", StopFailure: "bad", PermissionRequest: "warn", Notification: "warn",
-};
 const KIND_EMOJI: Record<ApprenticeKind, string> = { scout: "🔭", surveyor: "📐", worker: "🧺" };
 const LEVEL_COLOR = ["", "#8ccb8a", "#8fb3e8", "#f2c14e"];
 const ACTIVE_STATES = new Set(["thinking", "working", "waiting"]);
-const EVENT_REFETCH_MS = 3000;
-const MAX_EVENTS = 30;
+const EVENT_REFETCH_MS = 5000;
 
 /** 퇴근하기 progress shown in the panel */
 interface CheckoutState { busy: string | null; result: CheckoutResult | null; error: string | null }
@@ -74,10 +67,11 @@ function esc(v: unknown): string {
 function hex(color: number): string {
   return "#" + (color >>> 0 & 0xffffff).toString(16).padStart(6, "0");
 }
-function hms(ts: number): string {
+function hm(ts: number): string {
   const d = new Date(ts);
   const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const today = new Date().toDateString() === d.toDateString();
+  return `${today ? "" : `${d.getMonth() + 1}/${d.getDate()} `}${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 export class DetailPanel {
@@ -93,7 +87,7 @@ export class DetailPanel {
   private foot: HTMLElement;
 
   private current: WideSession | null = null;
-  private events: EventRow[] = [];
+  private events: TurnRow[] = [];
   private eventsLoaded = false;
   private lastFetch = 0;
   private fetchSeq = 0;
@@ -103,7 +97,6 @@ export class DetailPanel {
   private sending = false;
   /** 퇴근하기 in progress for the shown session (kept across live re-renders) */
   private out: CheckoutState | null = null;
-  private outBtn: HTMLButtonElement;
   private commitCard: CommitCard | null = null;
 
   constructor(host: HTMLElement, api: PanelApi) {
@@ -115,12 +108,11 @@ export class DetailPanel {
       <div class="dp-head">
         <span class="dp-dot"></span>
         <div class="dp-title"><div class="dp-name"></div><div class="dp-project"></div></div>
-        <button class="dp-out-open" type="button" title="커밋·push·노션 기록을 확인하고 퇴근해요" hidden>🏠 퇴근하기</button>
         <button class="dp-close" type="button" aria-label="닫기">×</button>
       </div>
       <div class="dp-body">
         <div class="dp-main"></div>
-        <section class="dp-sec"><h3>최근 기록</h3><ul class="dp-list dp-events"></ul></section>
+        <section class="dp-sec"><h3>최근 기록 <span class="dp-muted">· 질문을 누르면 답변이 보여요</span></h3><ul class="dp-list dp-events"></ul></section>
       </div>
       <div class="dp-foot"></div>`;
     this.dot = this.el.querySelector(".dp-dot")!;
@@ -131,11 +123,10 @@ export class DetailPanel {
     this.foot = this.el.querySelector(".dp-foot")!;
     if (api.commitCard) {
       this.commitCard = new CommitCard(api.commitCard);
+      this.commitCard.onLeave = () => void this.doCheckout("start");
       this.body.after(this.commitCard.el);
     }
 
-    this.outBtn = this.el.querySelector(".dp-out-open")!;
-    this.outBtn.addEventListener("click", () => void this.doCheckout("start"));
     this.el.querySelector(".dp-close")!.addEventListener("click", () => this.close());
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.current) this.close();
@@ -226,7 +217,7 @@ export class DetailPanel {
 
     if (s.branch) parts.push(this.gitHtml(s));
     // 퇴근하기 lives in the header; once started, its checklist card goes on top
-    this.outBtn.hidden = !this.api.checkout || s.state === "ended" || this.out !== null;
+    this.commitCard?.setLeave(!!this.api.checkout && s.state !== "ended" && this.out === null);
     if (this.api.checkout && this.out) parts.unshift(this.checkoutHtml(s));
 
     this.body.innerHTML = parts.join("");
@@ -374,24 +365,29 @@ export class DetailPanel {
     if (!this.events.length) {
       const li = document.createElement("li");
       li.className = "dp-muted";
-      li.textContent = this.eventsLoaded ? "기록이 없어요." : "불러오는 중…";
+      li.textContent = this.eventsLoaded ? "아직 질문이 없어요." : "불러오는 중…";
       ul.appendChild(li);
       return;
     }
-    const rows = [...this.events].sort((a, b) => b.ts - a.ts).slice(0, MAX_EVENTS);
-    for (const r of rows) {
+    for (const r of this.events) {
       const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dp-q";
+      b.title = r.q;
       const ts = document.createElement("span");
       ts.className = "dp-ts";
-      ts.textContent = hms(r.ts);
-      const ev = document.createElement("span");
-      ev.className = "dp-ev " + (EVENT_TONE[r.event] ?? "");
-      ev.textContent = EVENT_LABEL[r.event] ?? r.event;
-      const tool = document.createElement("span");
-      tool.className = "dp-grow dp-muted";
-      tool.textContent = r.tool ?? "";
-      if (r.tool) tool.title = r.tool;
-      li.append(ts, ev, tool);
+      ts.textContent = hm(r.ts);
+      const q = document.createElement("span");
+      q.className = "dp-grow";
+      q.textContent = `Q. ${r.q.replace(/\s+/g, " ")}`;
+      const st = document.createElement("span");
+      st.className = "dp-qstate";
+      st.textContent = r.a ? "💬" : "⏳";
+      st.title = r.a ? "답변 있음" : "답변 대기 중";
+      b.append(ts, q, st);
+      b.addEventListener("click", () => void showTurn(this.current?.name ?? "", r));
+      li.append(b);
       ul.appendChild(li);
     }
   }
@@ -404,7 +400,7 @@ export class DetailPanel {
     this.lastFetch = Date.now();
     const seq = ++this.fetchSeq;
     try {
-      const rows = await this.api.fetchEvents(id);
+      const rows = await this.api.fetchTurns(id);
       if (seq !== this.fetchSeq || this.sessionId !== id) return;
       this.events = Array.isArray(rows) ? rows : [];
     } catch {
@@ -548,6 +544,42 @@ export class DetailPanel {
       void notice(`${name} 퇴근하지 못했어요`, "bad", errMsg(e));
     }
   }
+}
+
+/** 최근 기록: one question and its whole answer in the middle of the screen */
+function showTurn(name: string, t: TurnRow): Promise<unknown> {
+  const body = document.createElement("div");
+  body.className = "dp-turn";
+  const q = document.createElement("div");
+  q.className = "dp-turn-q";
+  q.textContent = t.q;
+  const a = document.createElement("div");
+  a.className = "dp-turn-a md-view";
+  a.innerHTML = t.a ? renderMarkdown(t.a) : `<p class="dp-muted">아직 답변이 없어요 (작업 중이거나 중단됨).</p>`;
+  const qh = document.createElement("div");
+  qh.className = "dp-turn-h";
+  qh.textContent = "🙋 질문";
+  const ah = document.createElement("div");
+  ah.className = "dp-turn-h";
+  ah.textContent = `🧑‍🌾 ${name || "Claude"}의 답변`;
+  body.append(qh, q, ah, a);
+  if (t.steps?.length) {
+    // what was said on the way (progress notes), folded under the answer
+    const d = document.createElement("details");
+    d.className = "dp-turn-steps";
+    const sm = document.createElement("summary");
+    sm.textContent = `작업 중 남긴 메시지 ${t.steps.length}개`;
+    const v = document.createElement("div");
+    v.className = "md-view";
+    v.innerHTML = t.steps.map((x) => renderMarkdown(x)).join("<hr>");
+    d.append(sm, v);
+    body.append(d);
+  }
+  return modal({
+    title: t.q.replace(/\s+/g, " ").slice(0, 60) + (t.q.length > 60 ? "…" : ""), tone: "info", icon: "💬", wide: true,
+    lead: `${hm(t.ts)}${t.tools.length ? ` · 사용한 도구: ${t.tools.slice(0, 8).join(", ")}${t.tools.length > 8 ? " …" : ""}` : ""}`,
+    body, actions: [{ value: "ok", label: "닫기", kind: "primary" }],
+  });
 }
 
 const CHECK_ICON = (i: CheckoutItem) => (i.na ? "➖" : i.ok ? "✅" : "❌");

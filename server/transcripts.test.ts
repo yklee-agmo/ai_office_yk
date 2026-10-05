@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
-import { readTranscript, SearchIndex, sessionTitle, toDigest, type TranscriptMessage } from "./transcripts.ts";
+import { readTranscript, readTurns, SearchIndex, sessionTitle, toDigest, type TranscriptMessage } from "./transcripts.ts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ai-office-transcripts-"));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -134,4 +134,26 @@ test("sessionTitle: the /rename title wins over the automatic one, the newest of
   assert.equal(sessionTitle(writeLines([ai("자동 제목")], '{"type":"custom-title","customTi')), "자동 제목", "half-written line");
   assert.equal(sessionTitle(path.join(dir, "missing.jsonl")), null);
   assert.equal(sessionTitle(null), null);
+});
+
+test("readTurns pairs each question with every answer text up to the next one, newest first", () => {
+  const file = writeLines([
+    userText("로그인 버그 고쳐줘", 0),
+    assistant("m1", 1, { type: "text", text: "원인을 찾아볼게요." }),
+    assistant("m1", 2, { type: "tool_use", name: "Read", input: {} }),
+    toolResult(3),
+    assistant("m2", 4, { type: "text", text: "고쳤어요." }, { type: "tool_use", name: "Edit", input: {} }),
+    userString("<system-reminder>x</system-reminder>테스트도 돌려줘", 5),
+    assistant("m3", 6, { type: "text", text: "모두 통과했어요." }),
+  ]);
+  const t = readTurns(file);
+  assert.equal(t.length, 2);
+  assert.equal(t[0].q, "테스트도 돌려줘");
+  assert.equal(t[0].a, "모두 통과했어요.");
+  assert.equal(t[1].q, "로그인 버그 고쳐줘");
+  assert.equal(t[1].a, "고쳤어요.");
+  assert.deepEqual(t[1].steps, ["원인을 찾아볼게요."]);
+  assert.deepEqual(t[1].tools, ["Read", "Edit"]);
+  assert.doesNotMatch(JSON.stringify(t), /SECRET OUTPUT/);
+  assert.deepEqual(readTurns(null), []);
 });

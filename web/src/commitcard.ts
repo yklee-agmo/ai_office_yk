@@ -23,9 +23,14 @@ export class CommitCard {
   readonly el = el("section", "dp-sec dp-cm");
   private api: CommitApi;
   private id: string | null = null;
-  private count = el("span", "dp-muted");
-  private openBtn = el("button", "dp-btn", "변경 확인·커밋");
-  private pushBtn = el("button", "dp-btn", "push");
+  private leaveBtn = el("button", "dp-btn dp-act", "🏠 퇴근하기");
+  private pushBtn = el("button", "dp-btn dp-act", "🚚 push");
+  private openBtn = el("button", "dp-btn dp-act", "📝 커밋");
+  /** 퇴근하기 was clicked (set by the panel) */
+  onLeave: (() => void) | null = null;
+  private canLeave = false;
+  /** the session has a folder the office can commit / push in */
+  private gitOk = false;
   private box = el("div", "dp-cm-box");
   private note = el("div", "dp-cm-note");
   private busy = false;
@@ -33,12 +38,14 @@ export class CommitCard {
 
   constructor(api: CommitApi) {
     this.api = api;
-    this.openBtn.type = this.pushBtn.type = "button";
-    const row = el("div", "dp-git-row");
-    const acts = el("span", "dp-git-acts");
-    acts.append(this.openBtn, this.pushBtn);
-    row.append(this.count, acts);
-    this.el.append(el("h3", undefined, "변경 저장 (커밋·push)"), row, this.note, this.box);
+    this.openBtn.type = this.pushBtn.type = this.leaveBtn.type = "button";
+    this.leaveBtn.title = "커밋·push·노션 기록을 확인하고 퇴근해요";
+    this.openBtn.title = "바뀐 파일을 보고 골라서 커밋해요";
+    // one row, three equal buttons: 퇴근하기 | push | 커밋
+    const row = el("div", "dp-act-row");
+    row.append(this.leaveBtn, this.pushBtn, this.openBtn);
+    this.el.append(el("h3", undefined, "작업 정리"), row, this.note, this.box);
+    this.leaveBtn.addEventListener("click", () => this.onLeave?.());
     this.openBtn.addEventListener("click", () => void this.load());
     this.pushBtn.addEventListener("click", () => void this.push());
     this.el.hidden = true;
@@ -46,9 +53,10 @@ export class CommitCard {
 
   /** called on every panel render: a new session resets the card, the same one only refreshes counts */
   setSession(s: Wide | null) {
-    const show = !!s && !!s.cwd && s.state !== "ended" && !s.cleaned;
+    const show = !!s && s.state !== "ended";
     this.el.hidden = !show;
     if (!s || !show) return;
+    this.gitOk = !!s.cwd && !s.cleaned;
     if (s.id !== this.id) {
       this.id = s.id;
       this.box.replaceChildren();
@@ -60,9 +68,18 @@ export class CommitCard {
   }
 
   private sync() {
-    this.count.textContent = `미push 커밋 ${this.unpushed}개`;
-    this.pushBtn.disabled = this.busy || this.unpushed === 0;
-    this.openBtn.disabled = this.busy;
+    this.pushBtn.textContent = this.unpushed ? `🚚 push (${this.unpushed})` : "🚚 push";
+    this.pushBtn.title = this.unpushed ? `push 안 된 커밋 ${this.unpushed}개` : "push할 커밋이 없어요";
+    this.pushBtn.disabled = this.busy || !this.gitOk || this.unpushed === 0;
+    this.openBtn.disabled = this.busy || !this.gitOk;
+    this.leaveBtn.disabled = this.busy || !this.canLeave;
+  }
+
+  /** 퇴근하기 is available (not already in progress) */
+  setLeave(on: boolean) {
+    if (on === this.canLeave) return;
+    this.canLeave = on;
+    this.sync();
   }
 
   private setBusy(on: boolean, text = "") {

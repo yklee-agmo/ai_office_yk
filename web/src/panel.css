@@ -48,10 +48,9 @@
   background: #efe6d8; padding: 1px 6px; border-radius: 4px; word-break: break-all; }
 .dp-git-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 
-/* 퇴근하기: a pill in the header, then a checklist card on top of the body */
-.dp-out-open { flex: none; white-space: nowrap; border: 1px solid var(--line); background: #f6efe3; color: var(--ink);
-  border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.dp-out-open:hover { background: #efe6d8; }
+/* 작업 정리: 퇴근하기 | push | 커밋 in one row of equal buttons; 퇴근 checklist card on top of the body */
+.dp-act-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dp-act { padding: 7px 4px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .dp-out { background: #fbf6ec; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .dp-out-head { display: flex; flex-direction: column; margin-bottom: 8px; }
 .dp-out-head b { font-size: 13px; }
@@ -64,12 +63,14 @@
 .dp-out-acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .dp-out-acts .dp-btn { white-space: nowrap; }
 
-.dp-events { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 11.5px; }
-.dp-events li { gap: 8px; }
-.dp-events .dp-ts { color: var(--muted); flex: none; }
-.dp-events .dp-ev { flex: none; }
-.dp-events .dp-ev.bad { color: #c45a5a; }
-.dp-events .dp-ev.warn { color: #a07a10; }
+/* 최근 기록: one button per question (newest first); the answer opens in a pop-up */
+.dp-sec h3 .dp-muted { font-weight: 400; font-size: 11px; }
+.dp-events { font-size: 12.5px; gap: 2px; }
+.dp-q { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid transparent;
+  background: none; color: var(--ink); font: inherit; padding: 5px 6px; border-radius: 8px; cursor: pointer; }
+.dp-q:hover { background: #f6efe3; border-color: #efe6d8; }
+.dp-q .dp-ts { color: var(--muted); flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
+.dp-q .dp-qstate { flex: none; font-size: 12px; }
 
 .dp-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px;
   padding: 5px 12px; font: inherit; font-size: 12px; cursor: pointer; }

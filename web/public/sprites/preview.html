@@ -18,8 +18,9 @@
   await app.init({ width: 960, height: 560, background: "#f7f3ea", antialias: false });
   document.body.appendChild(app.canvas);
 
-  const [grass, soil, farmer] = await Promise.all(
-    ["tile_grass", "tile_soil", "farmer_lv1"].map((n) => PIXI.Assets.load(`./${n}.json`))
+  const [grass, soil, farmer, can, pick, tractor] = await Promise.all(
+    ["tile_grass", "tile_soil", "farmer_lv1", "prop_watering_can", "prop_pickaxe", "prop_tractor"]
+      .map((n) => PIXI.Assets.load(`./${n}.json`))
   );
   const TW = 128, TH = 64, origin = { x: 480, y: 120 };
   const iso = (gx, gy) => ({ x: origin.x + (gx - gy) * TW / 2, y: origin.y + (gx + gy) * TH / 2 });
@@ -45,6 +46,20 @@
     a.position.set(p.x, p.y); a.zIndex = 100 + i;
     a.animationSpeed = anim === "walk" ? 0.15 : 0.06; a.play();
     world.addChild(a);
+  });
+
+  // level props: watering can (Lv1), pickaxe (Lv2), tractor (Lv3)
+  const props = [
+    [can, "prop_watering_can_sw_0", 32 / 64, 50 / 64, [0.6, 4.4]],
+    [pick, "prop_pickaxe_se_0", 48 / 96, 84 / 96, [1.6, 4.6]],
+    [tractor, "prop_tractor_sw_0", 128 / 256, 140 / 192, [4.2, 3.8]],
+  ];
+  props.forEach(([sheet, key, ax, ay, [gx, gy]], i) => {
+    const s = new PIXI.Sprite(sheet.textures[key]);
+    s.anchor.set(ax, ay);
+    const p = iso(gx, gy);
+    s.position.set(p.x, p.y); s.zIndex = 200 + i;
+    world.addChild(s);
   });
 })();
 </script>

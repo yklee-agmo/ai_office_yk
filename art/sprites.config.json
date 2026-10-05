@@ -26,6 +26,33 @@
       "anchorPx": [64, 112],
       "directions": ["sw", "se", "ne", "nw"],
       "anims": { "idle": [1, 48, 4], "walk": [101, 124, 6] }
+    },
+    {
+      "name": "prop_watering_can",
+      "include": ["WateringCan"],
+      "rotate": "WateringCan",
+      "anchorObject": "WateringCan",
+      "size": [64, 64],
+      "anchorPx": [32, 50],
+      "directions": ["sw", "se", "ne", "nw"]
+    },
+    {
+      "name": "prop_pickaxe",
+      "include": ["Pickaxe"],
+      "rotate": "Pickaxe",
+      "anchorObject": "Pickaxe",
+      "size": [96, 96],
+      "anchorPx": [48, 84],
+      "directions": ["sw", "se", "ne", "nw"]
+    },
+    {
+      "name": "prop_tractor",
+      "include": ["Tractor"],
+      "rotate": "Tractor",
+      "anchorObject": "Tractor",
+      "size": [256, 192],
+      "anchorPx": [128, 140],
+      "directions": ["sw", "se", "ne", "nw"]
     }
   ]
 }

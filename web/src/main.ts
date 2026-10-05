@@ -1,6 +1,7 @@
 import { Application } from "pixi.js";
 import type { AccountView, FloorView, ServerMessage, SessionView } from "../../shared/types.ts";
 import { AccountsPanel, accountName, accountOptions } from "./accounts.ts";
+import { fitHeader, initHeader } from "./hdrbtn.ts";
 import { loadArt } from "./assets.ts";
 import { FloorBar } from "./floorbar.ts";
 import { LaunchDialog } from "./launch.ts";
@@ -118,6 +119,8 @@ async function main() {
     refresh();
   };
 
+  const header = document.querySelector("header")!;
+  initHeader(header);
   const minimap = new Minimap(document.body);
   const refresh = () => {
     minimap.update(sessions(), office.currentFloor);
@@ -131,6 +134,7 @@ async function main() {
       use.set(a, (use.get(a) ?? 0) + 1);
     }
     accountsPanel.setFloorUse(use);
+    fitHeader(header);
     $("empty").style.display = list.length ? "none" : "block";
     bar.render(floors, sessions());
   };

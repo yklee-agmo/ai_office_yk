@@ -226,7 +226,7 @@ export class AccountsPanel {
     const now = Date.now();
     const limited = this.accounts.filter((a) => isLimited(a, now)).length;
     const loggedOut = this.accounts.some((a) => !a.loggedIn);
-    const parts: (Node | string)[] = [`👤 계정 ${this.accounts.length}`];
+    const parts: (Node | string)[] = [el("span", "hb-ic", "👤"), el("span", "hb-lbl", "계정"), ` ${this.accounts.length}`];
     // accounts working on this floor, in list order
     const active = this.accounts.filter((a) => this.here.get(a.name));
     for (const a of active.slice(0, 2)) {

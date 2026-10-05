@@ -1,6 +1,7 @@
 // "📒 노션" header card: connector status, record mode, floor -> project mapping,
 // this week's 주간보고 section, and the daily-log queue (send / skip).
 import type { NotionEntry, NotionMode, NotionView } from "../../shared/types.ts";
+import { setBtnLabel } from "./hdrbtn.ts";
 
 export interface NotionApi {
   post<T>(url: string, body?: unknown): Promise<T>;
@@ -39,7 +40,8 @@ export class NotionCard {
     this.api = api;
     this.floor = floor;
     this.approve = approve;
-    this.btn = el("button", "srch-btn", "📒 노션");
+    this.btn = el("button", "srch-btn");
+    setBtnLabel(this.btn, "📒", "노션");
     this.btn.type = "button";
     slot.classList.add("srch-slot");
     slot.appendChild(this.btn);
@@ -69,8 +71,8 @@ export class NotionCard {
     this.view = v;
     const waiting = v.queue.filter((e) => e.status === "pending" || e.status === "fallback").length;
     const dot = v.mode === "off" ? "○" : v.connected === false ? "🔴" : v.connected ? "🟢" : "⚪";
-    this.btn.textContent = `📒 노션 ${dot}${waiting ? ` ${waiting}` : ""}`;
     this.btn.title = v.connected === false ? `노션 연결 안 됨: ${v.error ?? ""}` : "노션 기록";
+    setBtnLabel(this.btn, "📒", "노션", `${dot}${waiting ? ` ${waiting}` : ""}`);
     if (!this.pop.hidden) this.render();
   }
 

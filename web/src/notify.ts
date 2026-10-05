@@ -1,6 +1,7 @@
 // "🔔 알림" header card: where alert mails go, how they are delivered, recent alerts, test mail,
 // and browser notifications for alerts while the office is open.
 import type { AlertView, NotifyView } from "../../shared/types.ts";
+import { setBtnLabel } from "./hdrbtn.ts";
 
 export interface NotifyApi {
   post<T>(url: string, body?: unknown): Promise<T>;
@@ -31,7 +32,8 @@ export class NotifyCard {
 
   constructor(slot: HTMLElement, api: NotifyApi) {
     this.api = api;
-    this.btn = el("button", "srch-btn", "🔔 알림");
+    this.btn = el("button", "srch-btn");
+    setBtnLabel(this.btn, "🔔", "알림");
     this.btn.type = "button";
     slot.classList.add("srch-slot");
     slot.appendChild(this.btn);
@@ -58,7 +60,7 @@ export class NotifyCard {
   update(v: NotifyView) {
     this.view = v;
     const failed = v.recent.filter((a) => a.mail === "failed" && a.kind !== "test").length;
-    this.btn.textContent = `🔔 알림${failed ? " ⚠" : ""}`;
+    setBtnLabel(this.btn, "🔔", "알림", failed ? "⚠" : "");
     if (!this.pop.hidden) this.render();
   }
 

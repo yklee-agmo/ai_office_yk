@@ -3,6 +3,7 @@
 import type { SaveAllResult, SaveAllRow } from "../../shared/types.ts";
 import { modal, notice } from "./modal.ts";
 import type { ModalRow } from "./modal.ts";
+import { setBtnLabel } from "./hdrbtn.ts";
 
 export interface SaveAllApi {
   preview(): Promise<SaveAllResult>;
@@ -34,14 +35,14 @@ export class SaveAllButton {
     this.btn.type = "button";
     this.btn.className = "srch-btn";
     this.btn.title = "모든 캐릭터의 바뀐 파일을 커밋하고 push해요";
-    this.btn.textContent = "💾 모두 저장";
+    this.busy(null);
     this.btn.addEventListener("click", () => void this.click());
     host.append(this.btn);
   }
 
   private busy(text: string | null) {
     this.btn.disabled = text !== null;
-    this.btn.textContent = text ?? "💾 모두 저장";
+    setBtnLabel(this.btn, "💾", text ?? "모두 저장", "", text !== null);
   }
 
   private async click() {

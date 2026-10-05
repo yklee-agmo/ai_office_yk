@@ -7,6 +7,7 @@ import type { ModalRow } from "./modal.ts";
 import { approveNotion } from "./notionapprove.ts";
 import type { NotionApproveApi } from "./notionapprove.ts";
 import { doneRow } from "./saveall.ts";
+import { setBtnLabel } from "./hdrbtn.ts";
 
 export interface SessionCheck { id: string; name: string; project: string; title: string | null; managed: boolean; items: CheckoutItem[] }
 export interface CheckoutAllApi {
@@ -48,7 +49,7 @@ export class CheckoutAllButton {
 
   private busy(text: string | null) {
     this.btn.disabled = text !== null;
-    this.btn.textContent = text ?? "🏠 전체 퇴근 준비";
+    setBtnLabel(this.btn, "🏠", text ?? "전체 퇴근 준비", "", text !== null);
   }
 
   private async click() {

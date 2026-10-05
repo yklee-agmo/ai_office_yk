@@ -14,10 +14,30 @@
     html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
       font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
     #app { position: fixed; inset: 0; }
+    /* top bar: one row that never wraps text. Too narrow → header.compact (icons only, hdrbtn.ts fitHeader),
+       still too narrow → it scrolls sideways (bottom padding keeps the card shadows unclipped). */
     header { position: fixed; top: 12px; left: 16px; right: 16px; display: flex; gap: 12px; align-items: center;
-      pointer-events: none; z-index: 2; }
+      pointer-events: none; z-index: 2; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+      padding-bottom: 8px; margin-bottom: -8px; scrollbar-width: none; }
+    header::-webkit-scrollbar { display: none; }
     header .card { pointer-events: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-      padding: 8px 12px; font-size: 13px; box-shadow: 0 2px 8px rgba(90, 85, 80, .08); }
+      padding: 8px 12px; font-size: 13px; box-shadow: 0 2px 8px rgba(90, 85, 80, .08); flex: none; white-space: nowrap; }
+    .hb-ic + .hb-lbl, .hb-lbl + .hb-extra, .hb-ic + .hb-extra { margin-left: 4px; }
+    header.compact { gap: 8px; }
+    header.more-right { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+    header.more-left { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+    header.more-left.more-right { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+    header.compact .srch-btn:not(.hb-keep) .hb-lbl { display: none; }
+    header.compact .srch-btn { padding: 8px 10px; }
+    header.compact .acc-sum .hb-lbl { display: none; }
+    header.compact .acc-sum-on { max-width: 6em; }
+    /* the minimap shares the top row on wide screens: stop the header before it */
+    @media (min-width: 1181px) { header { right: 180px; } }
+    @media (max-width: 720px) {
+      header { left: 12px; right: 12px; gap: 6px; }
+      header.compact h1 .hb-lbl, header.compact #conn-text { display: none; }
+      header.compact .card:not(.srch-slot) { padding: 8px 10px; }
+    }
     header h1 { margin: 0; font-size: 15px; }
     .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 6px; }
     .dot.on { background: var(--ok); }
@@ -155,8 +175,8 @@
 <body>
   <div id="app"></div>
   <header>
-    <div class="card"><h1>🌱 AI Office</h1></div>
-    <div class="card"><span id="conn" class="dot"></span><span id="conn-text">연결 중…</span></div>
+    <div class="card"><h1><span class="hb-ic">🌱</span><span class="hb-lbl">AI Office</span></h1></div>
+    <div class="card"><span id="conn" class="dot"></span><span id="conn-text" class="hb-lbl">연결 중…</span></div>
     <div class="card" id="count">세션 0</div>
     <div class="card" id="accounts"></div>
     <div class="card" id="search"></div>

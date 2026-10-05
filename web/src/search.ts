@@ -1,5 +1,6 @@
 // "🔍 기억" header card: search past conversations and memory summaries (GET /api/search).
 import type { SearchHit } from "../../shared/types.ts";
+import { setBtnLabel } from "./hdrbtn.ts";
 
 function stamp(ts: number) {
   const d = new Date(ts);
@@ -37,7 +38,7 @@ export class SearchBox {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "srch-btn";
-    btn.textContent = "🔍 기억";
+    setBtnLabel(btn, "🔍", "기억");
     slot.classList.add("srch-slot");
     slot.appendChild(btn);
 

@@ -1,6 +1,8 @@
 // Session detail panel: slides in from the right (bottom sheet on narrow screens).
 import "./panel.css";
 import { CommitCard } from "./commitcard.ts";
+import { ask, modal, notice } from "./modal.ts";
+import type { ModalRow } from "./modal.ts";
 import type { CommitApi } from "./commitcard.ts";
 import { LEVEL_RULES } from "../../shared/types.ts";
 import type { ApprenticeKind, CheckoutItem, CheckoutResult, PrView, SessionView } from "../../shared/types.ts";
@@ -505,33 +507,74 @@ export class DetailPanel {
       this.out = null;
       return this.render();
     }
-    if (act === "force" && !confirm("확인이 안 된 항목이 있어요. 그래도 퇴근할까요?\n커밋·push 안 된 작업은 작업 폴더에 그대로 남아요.")) return;
+    const name = this.current?.name ?? "";
     const prev = this.out?.result ?? null;
-    this.out = { busy: act === "fix" ? "고치는 중… (커밋·push·노션 전송)" : act === "force" ? "퇴근하는 중…" : CHECK_BUSY, result: prev, error: null };
-    this.render();
+    if (act === "force" && !(await ask(`${name} 그래도 퇴근할까요?`, "확인이 안 된 항목이 있어요.\n커밋·push 안 된 작업은 작업 폴더에 그대로 남아요.",
+      "그래도 퇴근", { tone: "warn", rows: prev ? checkRows(prev) : undefined, danger: true }))) return;
     const set = (out: CheckoutState) => {
       if (this.sessionId !== id) return; // the panel moved on to another farmer
       this.out = out;
       this.render();
     };
+    const busy = (a: "start" | "fix" | "force" | "leave") =>
+      a === "fix" ? "고치는 중… (커밋·push·노션 전송)" : a === "start" ? CHECK_BUSY : "퇴근하는 중…";
+    const body = (a: "start" | "fix" | "force" | "leave") =>
+      a === "start" ? undefined : a === "fix" ? { fix: true } : a === "force" ? { force: true } : {};
+    set({ busy: busy(act), result: prev, error: null });
     try {
-      let posted = act !== "start";
-      let r = await this.api.checkout(id, posted ? (act === "fix" ? { fix: true } : { force: true }) : undefined);
-      if (act === "start" && r.items.every((i) => i.ok || i.na)) {
-        // everything is in order: one confirm, then leave
-        if (this.sessionId !== id) return;
-        set({ busy: null, result: r, error: null });
-        if (!confirm("커밋·push·노션 기록이 모두 확인됐어요. 퇴근할까요?")) return;
-        set({ busy: "퇴근하는 중…", result: r, error: null });
-        r = await this.api.checkout(id, {});
-        posted = true;
+      let r = await this.api.checkout(id, body(act));
+      set({ busy: null, result: r, error: null });
+      if (act === "start" && !r.clockedOut) {
+        // the checklist in the middle of the screen: leave / fix and leave / leave anyway
+        const next = await askCheckout(name, r);
+        if (!next) return;
+        set({ busy: busy(next), result: r, error: null });
+        r = await this.api.checkout(id, body(next));
       }
-      set({ busy: null, result: r, error: r.clockedOut || !posted ? null : "아직 안 된 항목이 있어요" });
-      if (r.clockedOut && r.note) alert(r.note);
+      set({ busy: null, result: r, error: r.clockedOut ? null : "아직 안 된 항목이 있어요" });
+      await reportCheckout(name, r);
     } catch (e) {
       set({ busy: null, result: prev, error: `퇴근 실패: ${errMsg(e)}` });
+      void notice(`${name} 퇴근하지 못했어요`, "bad", errMsg(e));
     }
   }
+}
+
+const CHECK_ICON = (i: CheckoutItem) => (i.na ? "➖" : i.ok ? "✅" : "❌");
+
+/** checklist rows, what still needs a look first */
+function checkRows(r: CheckoutResult): ModalRow[] {
+  return [...r.items].sort((a, b) => Number(a.ok || !!a.na) - Number(b.ok || !!b.na)).map((i) => ({
+    icon: CHECK_ICON(i), label: CHECK_LABEL[i.key] ?? i.key, text: i.detail, muted: i.ok || !!i.na,
+  }));
+}
+
+async function askCheckout(name: string, r: CheckoutResult): Promise<"leave" | "fix" | "force" | null> {
+  const open = r.items.filter((i) => !i.ok && !i.na);
+  if (!open.length) {
+    const ok = await ask(`${name} 퇴근할까요?`, "커밋·push·노션 기록이 모두 확인됐어요.", "퇴근하기", { tone: "ok", rows: checkRows(r) });
+    return ok ? "leave" : null;
+  }
+  const fixable = open.some((i) => i.fixable);
+  return modal<"fix" | "force">({
+    title: `${name} 퇴근 전에 확인할 게 ${open.length}개 있어요`, tone: "warn",
+    lead: fixable ? "[고쳐서 퇴근]을 누르면 오피스가 커밋·push·노션 기록을 대신 하고 퇴근해요."
+      : "오피스가 대신 할 수 없는 항목이에요. 직접 처리하거나 그래도 퇴근할 수 있어요.",
+    rows: checkRows(r),
+    actions: [
+      { value: "force", label: "그래도 퇴근", kind: "danger" },
+      ...(fixable ? [{ value: "fix" as const, label: "고쳐서 퇴근", kind: "primary" as const }] : []),
+    ],
+  });
+}
+
+function reportCheckout(name: string, r: CheckoutResult): Promise<unknown> {
+  const fixed = r.fixed?.length ? [{ icon: "🛠", label: "고친 것", text: r.fixed.join(", ") }] : [];
+  if (r.clockedOut) {
+    return notice(`${name} 퇴근했어요`, r.note ? "warn" : "ok", r.note ?? "엘리베이터로 나가요. claude --resume으로 언제든 이어갈 수 있어요.",
+      [...fixed, ...checkRows(r)]);
+  }
+  return notice(`${name} 아직 퇴근하지 못했어요`, "warn", "안 된 항목을 확인해 주세요.", [...fixed, ...checkRows(r)]);
 }
 
 function errMsg(e: unknown): string {

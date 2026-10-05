@@ -132,3 +132,47 @@ test("the commit card works on a terminal session's own folder", async () => {
     r.done();
   }
 });
+
+test("모두 저장: one row per folder, preview first, then commit + push; busy folders are left alone", async () => {
+  const r = repo();
+  const r2 = repo();
+  try {
+    const home = path.join(r.base, "home");
+    const def = path.join(r.base, "claude-default");
+    fs.mkdirSync(def, { recursive: true });
+    const store = new Store(":memory:");
+    const sessions = new Sessions();
+    const runner = new Runner({ floors: new Floors(store), sessions, store, accounts: new Accounts(store, home, def), home });
+    const now = Date.now();
+    // two farmers in one checkout, one busy farmer in another
+    for (const id of ["t1", "t2"]) {
+      sessions.handle({ session_id: id, hook_event_name: "UserPromptSubmit", cwd: r.work } as never, now);
+      sessions.handle({ session_id: id, hook_event_name: "Stop", cwd: r.work } as never, now + 1);
+    }
+    sessions.handle({ session_id: "t3", hook_event_name: "UserPromptSubmit", cwd: r2.work } as never, now);
+    fs.writeFileSync(path.join(r.work, "a.txt"), "changed");
+    fs.writeFileSync(path.join(r2.work, "a.txt"), "half done");
+    const sg = new SessionGit({ sessions, runner, store });
+
+    const plan = await sg.saveAll(true);
+    assert.equal(plan.rows.length, 2);
+    const mine = plan.rows.find((x) => x.cwd === r.work)!;
+    assert.deepEqual(mine.names.length, 2);
+    assert.equal(mine.files, 1);
+    assert.equal(mine.unpushed, 1);
+    assert.match(plan.rows.find((x) => x.cwd === r2.work)!.skipped ?? "", /작업 중/);
+    assert.equal(g(r.work, "status", "--porcelain"), "M a.txt"); // a preview changes nothing
+
+    const done = await sg.saveAll(false);
+    const row = done.rows.find((x) => x.cwd === r.work)!;
+    assert.ok(row.sha);
+    assert.equal(row.pushed, true);
+    assert.equal(row.unpushed, 0);
+    assert.equal(g(r.work, "status", "--porcelain"), "");
+    assert.equal(g(r.origin, "log", "-1", "--format=%s", "main").startsWith("작업 저장:"), true);
+    assert.equal(g(r2.work, "status", "--porcelain"), "M a.txt");
+  } finally {
+    r.done();
+    r2.done();
+  }
+});

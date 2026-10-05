@@ -6,6 +6,7 @@ import { FloorBar } from "./floorbar.ts";
 import { LaunchDialog } from "./launch.ts";
 import { NotionCard } from "./notion.ts";
 import { NotifyCard } from "./notify.ts";
+import { SaveAllButton } from "./saveall.ts";
 import { SearchBox } from "./search.ts";
 import { TodoLayer } from "./todos.ts";
 import { ViewBar } from "./viewbar.ts";
@@ -84,6 +85,7 @@ async function main() {
   new SearchBox($("search"), () => office.currentFloor);
   const notionCard = new NotionCard($("notion"), api, () => office.currentFloor);
   const notifyCard = new NotifyCard($("notify"), api);
+  new SaveAllButton($("saveall"), { preview: () => api.get("/api/git/save-all"), run: () => api.post("/api/git/save-all") });
   const bar = new FloorBar(document.body);
   const launch = new LaunchDialog(document.body);
   bar.onNew = (f) => launch.open(f);

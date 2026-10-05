@@ -2,6 +2,7 @@
 // commit, push. Works for terminal sessions too (the user's own folder; nothing happens without a click).
 // Built outside the panel's re-rendered body so typing in the message is not lost on live updates.
 import type { ChangesView, SessionView } from "../../shared/types.ts";
+import { notice } from "./modal.ts";
 
 export interface CommitApi {
   changes(sessionId: string): Promise<ChangesView>;
@@ -143,10 +144,16 @@ export class CommitCard {
       this.unpushed = r.unpushed;
       this.note.textContent = `커밋 ${r.sha ?? ""} 완료. push하면 원격에도 올라가요.`;
       this.setBusy(false);
+      void notice(`커밋했어요 ${r.sha ?? ""}`.trim(), "ok", "push하면 원격 저장소에도 올라가요.", [
+        { icon: "📝", label: "파일", text: `${files.length}개` },
+        { icon: "🚚", label: "미push", text: `커밋 ${r.unpushed}개` },
+        { icon: "✏️", label: "메시지", text: message.split("\n")[0] },
+      ]);
       await this.load(true);
     } catch (e) {
       this.note.textContent = `커밋하지 않았어요: ${(e as Error).message}`;
       this.setBusy(false);
+      void notice("커밋하지 않았어요", "bad", (e as Error).message);
     }
   }
 
@@ -158,8 +165,11 @@ export class CommitCard {
       const r = await this.api.push(id);
       this.unpushed = r.unpushed;
       this.note.textContent = "push 완료";
+      void notice("push했어요", r.unpushed ? "warn" : "ok",
+        r.unpushed ? `아직 push 안 된 커밋이 ${r.unpushed}개 있어요.` : "원격 저장소에 모두 올라갔어요.");
     } catch (e) {
       this.note.textContent = `push하지 못했어요: ${(e as Error).message}`;
+      void notice("push하지 못했어요", "bad", (e as Error).message);
     } finally {
       this.setBusy(false);
     }

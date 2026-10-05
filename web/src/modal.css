@@ -1,0 +1,32 @@
+/* Centered pop-up (modal.ts) */
+.md-back { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(90, 85, 80, .28); animation: md-fade .15s ease; }
+.md { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 12px 36px rgba(90, 85, 80, .25); font-size: 13px; line-height: 1.55; animation: md-pop .18s ease; }
+.md-ok { border-top-color: var(--ok); }
+.md-warn { border-top-color: var(--warn); }
+.md-bad { border-top-color: var(--bad); }
+.md-head { display: flex; align-items: center; gap: 8px; }
+.md-icon { flex: none; font-size: 16px; }
+.md-title { flex: 1; font-size: 15px; }
+.md-x { border: none; background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px;
+  border-radius: 8px; }
+.md-x:hover { background: #efe6d8; color: var(--ink); }
+.md-lead { margin-top: 6px; color: var(--muted); white-space: pre-line; }
+.md-rows { list-style: none; margin: 10px 0 0; padding: 8px 10px; background: #fbf6ec; border-radius: 10px;
+  display: flex; flex-direction: column; gap: 6px; }
+.md-rows li { display: flex; align-items: flex-start; gap: 8px; }
+.md-rows li.muted { color: var(--muted); }
+.md-ri { flex: none; width: 18px; text-align: center; }
+.md-rl { flex: none; min-width: 64px; font-weight: 600; }
+.md-rt { flex: 1; min-width: 0; word-break: break-word; white-space: pre-line; }
+.md-acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.md-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 6px 14px;
+  font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.md-btn:hover { background: #f6efe3; }
+.md-btn.primary { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; }
+.md-btn.primary:hover { filter: brightness(.96); }
+.md-btn.danger { border-color: var(--bad); color: #c45a5a; }
+@keyframes md-fade { from { opacity: 0; } }
+@keyframes md-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }

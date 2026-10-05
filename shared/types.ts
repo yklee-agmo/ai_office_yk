@@ -282,6 +282,26 @@ export interface ChangedFile {
   /** already staged by the user */
   staged: boolean;
 }
+/** "모두 저장": commit + push of every live session's folder, one row per folder (server/sessiongit.ts saveAll) */
+export interface SaveAllRow {
+  cwd: string;
+  project: string;
+  /** farmers working in this folder */
+  names: string[];
+  /** changed files (conflicts excluded) that are / would be committed */
+  files: number;
+  /** commits not pushed yet (before the run: including the one about to be made) */
+  unpushed: number;
+  /** set after a run */
+  sha?: string;
+  pushed?: boolean;
+  /** why the folder was left alone (busy, no branch ...) */
+  skipped?: string;
+  /** anything the user should know: conflicts, blocked secrets, push refused ... */
+  issues: string[];
+}
+export interface SaveAllResult { dryRun: boolean; rows: SaveAllRow[] }
+
 export interface ChangesView {
   branch: string | null;
   files: ChangedFile[];

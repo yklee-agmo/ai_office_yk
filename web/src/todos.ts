@@ -1,6 +1,7 @@
 // "Next things to do" over a farmer whose turn finished: a row of icon badges above its head (answer to
 // read, commit, push, Notion) and, on click, a pop-up with what it is about and the button that does it.
 import "./todos.css";
+import { notice } from "./modal.ts";
 import type { SessionView, TodoItem } from "../../shared/types.ts";
 
 export interface TodoApi {
@@ -181,8 +182,11 @@ export class TodoLayer {
         try {
           const r = await this.api.run(id, key);
           this.status.set(id, { text: r.message });
+          if (key !== "reply") void notice(`${c.s.name} · ${META[key].title}`, "ok", r.message);
         } catch (err) {
-          this.status.set(id, { text: err instanceof Error ? err.message : String(err), bad: true });
+          const msg = err instanceof Error ? err.message : String(err);
+          this.status.set(id, { text: msg, bad: true });
+          void notice(`${c.s.name} · ${META[key].title} 실패`, "bad", msg);
         }
         return;
       }

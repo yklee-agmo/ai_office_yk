@@ -500,6 +500,13 @@ route("POST", "/api/sessions/:id/gitpush", true, async (_req, res, [id]) => {
   todoSoon(sid, 0);
   json(res, 200, r);
 });
+/** 모두 저장: GET = what would be committed / pushed per folder, POST = do it */
+route("GET", "/api/git/save-all", false, async (_req, res) => json(res, 200, await sessionGit.saveAll(true)));
+route("POST", "/api/git/save-all", true, async (_req, res) => {
+  const r = await sessionGit.saveAll(false, (id, sha) => checkout.ownCommit(id, sha));
+  for (const s of sessions.list()) todoSoon(s.id, 0);
+  json(res, 200, r);
+});
 route("POST", "/api/sessions/:id/switch", true, async (req, res, [id]) => {
   const body = JSON.parse(await readBody(req)) as { account?: string };
   runner.switchAccount(decodeURIComponent(id), body.account ?? "");

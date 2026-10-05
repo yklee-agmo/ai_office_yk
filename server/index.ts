@@ -29,7 +29,7 @@ import { Guard } from "./security.ts";
 import { Sessions } from "./sessions.ts";
 import type { HookPayload } from "./sessions.ts";
 import { OFFICE_HOME, Store } from "./store.ts";
-import { SearchIndex } from "./transcripts.ts";
+import { SearchIndex, sessionTitle } from "./transcripts.ts";
 
 export const PORT = Number(process.env.AI_OFFICE_PORT ?? 4848);
 const HOST = process.env.AI_OFFICE_HOST ?? "127.0.0.1";
@@ -139,7 +139,10 @@ sessions.onChange((s) => {
   todoSoon(v.id);
 });
 setInterval(() => {
-  for (const s of sessions.list()) if (s.state === "done" || s.state === "idle" || s.state === "resting") todoSoon(s.id);
+  for (const s of sessions.list()) {
+    if (s.state !== "ended") refreshTitle(s); // the automatic title arrives a little after the turn
+    if (s.state === "done" || s.state === "idle" || s.state === "resting") todoSoon(s.id);
+  }
 }, 60_000).unref();
 
 const accountsMessage = (): ServerMessage => ({ type: "accounts", mode: accounts.mode, accounts: accounts.list(sessions.list()) });
@@ -217,6 +220,12 @@ type HookEvent = HookPayload & {
   message?: string;
 };
 
+/** Claude Code titles the session after the first prompt (or /rename): shown next to the farmer's name */
+function refreshTitle(s: SessionView) {
+  const title = sessionTitle(s.transcript);
+  if (title && title !== s.title) sessions.patch(s.id, { title });
+}
+
 /** ids of recently applied events (a timed-out send may also land in the spool) */
 const seen = new Map<string, number>();
 const SEEN_MAX = 10_000;
@@ -244,6 +253,7 @@ function processHook(payload: HookEvent, replay = false) {
     void placeOnFloor(s.id, payload.cwd);
   }
   const ev = payload.hook_event_name;
+  if (ev === "SessionStart" || ev === "UserPromptSubmit" || ev === "Stop") refreshTitle(s);
   if (ev === "StopFailure" && payload.error_type === "rate_limit") {
     // usage limit: mark the account; web sessions switch account (auto) or rest (manual)
     if (managed && !replay) runner.handleLimit(s.id, payload.message);
@@ -494,7 +504,10 @@ server.listen(PORT, HOST, () => {
   void runner.restore();
   for (const f of floors.list()) importFloorHistory(f.key);
   // sessions that worked while the server was down: index them now (summaries follow on their next Stop)
-  for (const s of sessions.list()) indexTranscript(s);
+  for (const s of sessions.list()) {
+    indexTranscript(s);
+    refreshTitle(s);
+  }
   console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions, ${floors.list().length} floors` +
     `${replayed ? `, ${replayed} spooled events replayed` : ""}${settled ? `, ${settled} stale sessions settled` : ""})`);
   void hookStatus(accounts).then((hooks) => {

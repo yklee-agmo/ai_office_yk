@@ -70,6 +70,8 @@ export interface SessionView {
   account?: string | null;
   /** Claude Code transcript file (JSONL) of the session */
   transcript?: string | null;
+  /** Claude Code session title: the /rename title, else the automatic one (transcripts.ts sessionTitle) */
+  title?: string | null;
   /** what the user should do next (read the answer, commit, push, Notion), shown over the farmer */
   todos?: TodoItem[];
 }

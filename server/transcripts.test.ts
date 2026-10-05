@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
-import { readTranscript, SearchIndex, toDigest, type TranscriptMessage } from "./transcripts.ts";
+import { readTranscript, SearchIndex, sessionTitle, toDigest, type TranscriptMessage } from "./transcripts.ts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ai-office-transcripts-"));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -123,4 +123,15 @@ test("SearchIndex: Korean/English queries, floor filter, summaries, incremental 
   assert.equal(idx.search("로그인 API").length, 1);
   assert.equal(idx.search("결제 모듈").length, 1);
   assert.ok(idx.search("Edit").some((h) => h.role === "assistant"));
+});
+
+test("sessionTitle: the /rename title wins over the automatic one, the newest of each counts", () => {
+  const ai = (aiTitle: string) => ({ type: "ai-title", aiTitle, sessionId: "s1" });
+  const custom = (customTitle: string) => ({ type: "custom-title", customTitle, sessionId: "s1" });
+  assert.equal(sessionTitle(writeLines(sample())), null, "no title yet");
+  assert.equal(sessionTitle(writeLines([...sample(), ai("로그인 버그"), ai("로그인·로그아웃 버그")])), "로그인·로그아웃 버그");
+  assert.equal(sessionTitle(writeLines([custom("보리 작업"), ...sample(), ai("자동 제목")])), "보리 작업");
+  assert.equal(sessionTitle(writeLines([ai("자동 제목")], '{"type":"custom-title","customTi')), "자동 제목", "half-written line");
+  assert.equal(sessionTitle(path.join(dir, "missing.jsonl")), null);
+  assert.equal(sessionTitle(null), null);
 });

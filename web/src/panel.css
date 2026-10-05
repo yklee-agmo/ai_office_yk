@@ -48,11 +48,21 @@
   background: #efe6d8; padding: 1px 6px; border-radius: 4px; word-break: break-all; }
 .dp-git-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 
-.dp-out-list { margin-bottom: 6px; }
+/* 퇴근하기: a pill in the header, then a checklist card on top of the body */
+.dp-out-open { flex: none; white-space: nowrap; border: 1px solid var(--line); background: #f6efe3; color: var(--ink);
+  border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.dp-out-open:hover { background: #efe6d8; }
+.dp-out { background: #fbf6ec; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.dp-out-head { display: flex; flex-direction: column; margin-bottom: 8px; }
+.dp-out-head b { font-size: 13px; }
+.dp-out-head .dp-muted { font-size: 12px; }
+.dp-out-list { margin-bottom: 8px; gap: 6px; }
 .dp-out-list li { align-items: flex-start; }
 .dp-out-key { flex: none; width: 58px; font-weight: 600; }
 .dp-out-detail { flex: 1; min-width: 0; word-break: break-word; }
 .dp-out .dp-err { display: block; margin-top: 4px; }
+.dp-out-acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dp-out-acts .dp-btn { white-space: nowrap; }
 
 .dp-events { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 11.5px; }
 .dp-events li { gap: 8px; }

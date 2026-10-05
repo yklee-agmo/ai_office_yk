@@ -93,6 +93,7 @@ export class DetailPanel {
   private sending = false;
   /** 퇴근하기 in progress for the shown session (kept across live re-renders) */
   private out: CheckoutState | null = null;
+  private outBtn: HTMLButtonElement;
 
   constructor(host: HTMLElement, api: PanelApi) {
     this.api = api;
@@ -103,6 +104,7 @@ export class DetailPanel {
       <div class="dp-head">
         <span class="dp-dot"></span>
         <div class="dp-title"><div class="dp-name"></div><div class="dp-project"></div></div>
+        <button class="dp-out-open" type="button" title="커밋·push·노션 기록을 확인하고 퇴근해요" hidden>🏠 퇴근하기</button>
         <button class="dp-close" type="button" aria-label="닫기">×</button>
       </div>
       <div class="dp-body">
@@ -117,6 +119,8 @@ export class DetailPanel {
     this.eventsEl = this.el.querySelector(".dp-events")!;
     this.foot = this.el.querySelector(".dp-foot")!;
 
+    this.outBtn = this.el.querySelector(".dp-out-open")!;
+    this.outBtn.addEventListener("click", () => void this.doCheckout("start"));
     this.el.querySelector(".dp-close")!.addEventListener("click", () => this.close());
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.current) this.close();
@@ -183,7 +187,7 @@ export class DetailPanel {
     if (!s) return;
     this.dot.style.background = hex(s.color);
     this.nameEl.textContent = s.name;
-    this.projectEl.textContent = s.project;
+    this.projectEl.textContent = s.title ? `${s.title} · ${s.project}` : s.project;
     this.projectEl.title = s.cwd;
 
     const parts: string[] = [];
@@ -206,7 +210,9 @@ export class DetailPanel {
     parts.push(this.accountHtml(s));
 
     if (s.branch) parts.push(this.gitHtml(s));
-    if (this.api.checkout && (s.state !== "ended" || this.out)) parts.push(this.checkoutHtml(s));
+    // 퇴근하기 lives in the header; once started, its checklist card goes on top
+    this.outBtn.hidden = !this.api.checkout || s.state === "ended" || this.out !== null;
+    if (this.api.checkout && this.out) parts.unshift(this.checkoutHtml(s));
 
     this.body.innerHTML = parts.join("");
     this.renderFoot(s);
@@ -457,14 +463,11 @@ export class DetailPanel {
   // ---- 퇴근하기 ----
 
   private checkoutHtml(s: WideSession): string {
-    const o = this.out;
+    const o = this.out!;
     const btn = (act: string, label: string, cls = "") =>
-      `<button class="dp-btn dp-out-act ${cls}" type="button" data-act="${act}"${o?.busy ? " disabled" : ""}>${label}</button>`;
-    let html = `<section class="dp-sec dp-out"><h3>퇴근</h3>`;
-    if (!o) {
-      const hint = s.managed === true ? "커밋·push·노션 기록을 확인하고 세션을 끝내요" : "커밋·push·노션 기록을 확인하고 오피스에서 내보내요";
-      return `${html}<div class="dp-git-row"><span class="dp-muted">${hint}</span>${btn("start", "퇴근하기")}</div></section>`;
-    }
+      `<button class="dp-btn dp-out-act ${cls}" type="button" data-act="${act}"${o.busy ? " disabled" : ""}>${label}</button>`;
+    const hint = s.managed === true ? "확인이 끝나면 세션을 끝내요" : "확인이 끝나면 오피스에서 내보내요 (터미널은 그대로)";
+    let html = `<section class="dp-sec dp-out"><div class="dp-out-head"><b>🏠 퇴근 준비</b><span class="dp-muted">${hint}</span></div>`;
     const r = o.result;
     if (r) {
       const icon = (i: CheckoutItem) => (i.na ? "➖" : i.ok ? "✅" : "❌");
@@ -480,8 +483,8 @@ export class DetailPanel {
       const acts: string[] = [];
       if (r.items.some((i) => !i.ok && i.fixable)) acts.push(btn("fix", "고쳐서 퇴근", "primary"));
       acts.push(btn("force", "그래도 퇴근", "danger"), btn("cancel", "취소"));
-      html += `<div class="dp-git-row"><span></span><span class="dp-git-acts">${acts.join("")}</span></div>`;
-    } else if (!r && !o.busy) html += `<div class="dp-git-row"><span></span><span class="dp-git-acts">${btn("start", "다시 확인")}${btn("cancel", "취소")}</span></div>`;
+      html += `<div class="dp-out-acts">${acts.join("")}</div>`;
+    } else if (!r && !o.busy) html += `<div class="dp-out-acts">${btn("start", "다시 확인")}${btn("cancel", "취소")}</div>`;
     return `${html}</section>`;
   }
 

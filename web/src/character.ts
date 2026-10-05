@@ -19,6 +19,8 @@ const CALL_EVERY_MS = 9000;
 const CALL_MS = 1100;
 /** where the to-do badges sit (local px above the feet; the name bubble is at -128) */
 const TODO_Y = -140;
+/** session title in the name tag is cut here (full title in the tooltip and the panel) */
+const TAG_TITLE_MAX = 16;
 
 function hex(c: number) {
   return `#${c.toString(16).padStart(6, "0")}`;
@@ -183,7 +185,9 @@ export class Farmer {
   private renderTag() {
     this.tag.removeChildren();
     const lv = ["", "#8ccb8a", "#8fb3e8", "#f2c14e"][this.s.level];
-    const t = new Text({ text: `${this.s.name} · ${this.s.project}`, style: { fontSize: 11, fill: "#5a5550", fontWeight: "bold" } });
+    // the session title (as in Claude Code's /resume list) says which conversation this farmer is
+    const title = this.s.title ? shorten(this.s.title, TAG_TITLE_MAX) : this.s.project;
+    const t = new Text({ text: `${this.s.name} · ${title}`, style: { fontSize: 11, fill: "#5a5550", fontWeight: "bold" } });
     const w = t.width + 26;
     const g = new Graphics()
       .roundRect(-w / 2, 0, w, 18, 9).fill({ color: 0xffffff, alpha: 0.92 }).stroke({ color: this.s.color, width: 2 })
@@ -207,10 +211,10 @@ export class Farmer {
 
   /** New data from the server. */
   setSession(s: SessionView) {
-    const levelChanged = s.level !== this.s.level;
+    const tagChanged = s.level !== this.s.level || s.title !== this.s.title;
     if (s.todos?.length && !this.s.todos?.length) this.callAt = performance.now() + 300; // new to-dos: hop soon
     this.s = s;
-    if (levelChanged) this.renderTag();
+    if (tagChanged) this.renderTag();
     if (s.levelUpAt && s.levelUpAt !== this.seenLevelUp) {
       this.seenLevelUp = s.levelUpAt;
       this.levelUpUntil = performance.now() + LEVEL_UP_MS;
@@ -411,6 +415,7 @@ export class Farmer {
       resting: "휴식", ended: "종료",
     };
     const rows: [string, string][] = [
+      ...(s.title ? [["세션", s.title] as [string, string]] : []),
       ["프로젝트", s.project], ["상태", state[s.state] ?? s.state], ["숙련도", `Lv${s.level}`],
       ["누적 작업", `${mins}분`], ["도구 호출", String(Math.round(s.toolCalls))],
       ["최근 도구", s.tool ?? "-"], ["견습생", String(s.apprentices.length)],
@@ -418,6 +423,10 @@ export class Farmer {
     return `<b style="color:${hex(s.color)}">●</b> <b>${s.name}</b>` +
       rows.map(([k, v]) => `<div class="row"><span>${k}</span><span>${escapeHtml(v)}</span></div>`).join("");
   }
+}
+
+function shorten(s: string, n: number) {
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
 
 function escapeHtml(s: string) {

@@ -86,7 +86,15 @@ export class TodoLayer {
         c.el.classList.toggle("open", this.openId === a.s.id);
       }
       c.el.style.transform = `translate(${Math.round(a.x)}px, ${Math.round(a.y)}px)`;
-      c.el.classList.toggle("below", a.y < 340); // near the top edge: the pop-up opens downwards
+      // the pop-up fits in the room above the badges, or opens downwards near the top edge
+      const above = a.y - 56;
+      const below = above < 240;
+      c.el.classList.toggle("below", below);
+      c.el.style.setProperty("--room", `${Math.max(160, below ? window.innerHeight - a.y - 24 : above)}px`);
+      // ... and slides sideways to stay on screen next to the left / right edge
+      const half = Math.min(300, window.innerWidth - 24) / 2;
+      const dx = Math.max(0, 12 + half - a.x) - Math.max(0, a.x + half + 12 - window.innerWidth);
+      c.el.style.setProperty("--dx", `${Math.round(dx)}px`);
     }
     for (const [id, c] of this.cards) {
       if (seen.has(id)) continue;

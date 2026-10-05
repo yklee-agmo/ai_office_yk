@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { accountDirs } from "./accounts.mjs";
 import * as hooks from "./hooks.mjs";
 import * as service from "./service.mjs";
+import * as statusline from "./statusline.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOME = () => service.officeHome();
@@ -38,6 +39,9 @@ const HELP = `AI Office - Claude Code 세션을 농장 오피스로 보여 주�
     memory search "<키워드>" [--project <폴더>]
     memory show [--project <폴더>]     이 프로젝트의 .office/memory.md
 
+  터미널 상태줄 (Claude Code 아래에 "🌾 보리 · 3F 프로젝트" - 이 터미널이 어느 캐릭터인지)
+    statusline [install|uninstall]   기존 상태줄은 그대로 두고 뒤에 붙여요 (install 때 자동)
+
   노션·알림 설정 (사람마다 다른 값이라 ~/.ai-office 에 저장)
     notion init          노션 설정 파일 만들기 (~/.ai-office/notion.json) - 열어서 페이지 ID 채우기
     notify --to <메일>    알림 메일 받는 주소 (기본: git user.email)
@@ -58,7 +62,7 @@ function npm(args) {
   if (r.status !== 0) throw new Error(`npm ${args.join(" ")} 실패`);
 }
 
-/** hooks for every Claude account on this PC (default + ~/.ai-office/accounts/*) */
+/** hooks (and the farmer status line) for every Claude account on this PC (default + ~/.ai-office/accounts/*) */
 function hooksAll(action) {
   for (const a of accountDirs()) {
     const file = hooks.settingsFile(a.dir);
@@ -68,6 +72,20 @@ function hooksAll(action) {
     } else {
       const r = hooks.uninstall(file);
       console.log(`  ${a.name}: ${r.removed ? `hook ${r.removed}개 제거` : "제거할 hook 없음"}`);
+    }
+  }
+  statuslineAll(action);
+}
+
+function statuslineAll(action) {
+  for (const a of accountDirs()) {
+    const file = statusline.settingsFile(a.dir);
+    if (action === "install") {
+      const r = statusline.install(file);
+      console.log(`  ${a.name}: 상태줄에 캐릭터 이름 ${r.ok ? "표시" : "확인 필요"}${r.previous ? " (기존 상태줄 유지)" : ""}`);
+    } else {
+      const r = statusline.uninstall(file);
+      console.log(`  ${a.name}: ${r.removed ? "상태줄 원래대로" : "되돌릴 상태줄 없음"}`);
     }
   }
 }
@@ -84,7 +102,9 @@ async function status() {
   for (const a of accountDirs()) {
     const s = hooks.status(hooks.settingsFile(a.dir));
     const cred = fs.existsSync(path.join(a.dir, ".credentials.json"));
-    console.log(`계정 ${a.name.padEnd(8)}${mark(s.ok)} hook ${s.ok ? "정상" : "없음/예전 폴더 → ai-office install"} · ${cred ? "로그인됨" : "로그인 필요"}`);
+    const sl = statusline.status(statusline.settingsFile(a.dir)).ok;
+    console.log(`계정 ${a.name.padEnd(8)}${mark(s.ok)} hook ${s.ok ? "정상" : "없음/예전 폴더 → ai-office install"} · ${cred ? "로그인됨" : "로그인 필요"}` +
+      ` · 상태줄 ${sl ? "캐릭터 이름 표시" : "없음 (ai-office statusline)"}`);
   }
   const notion = path.join(HOME(), "notion.json");
   const text = fs.existsSync(notion) ? fs.readFileSync(notion, "utf8") : null;
@@ -191,6 +211,9 @@ export async function main(args) {
       throw new Error("사용법: ai-office notion init");
     case "notify":
       return notifyTo(rest);
+    case "statusline":
+      if (rest[0] && rest[0] !== "install" && rest[0] !== "uninstall") throw new Error("사용법: ai-office statusline [install|uninstall]");
+      return statuslineAll(rest[0] ?? "install");
     case "help":
     case "-h":
     case "--help":

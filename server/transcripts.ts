@@ -81,6 +81,45 @@ export function readTranscript(file: string, offset = 0): { messages: Transcript
   return { messages, offset: offset + end + 1 };
 }
 
+/** big transcripts: only the tail is searched for the title (it is written again as the session goes on) */
+const TITLE_SCAN_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Title Claude Code shows for the session: the newest `/rename` ({"type":"custom-title","customTitle"}),
+ * else the newest automatic one ({"type":"ai-title","aiTitle"}). null when there is none yet.
+ */
+export function sessionTitle(file: string | null | undefined): string | null {
+  if (!file || !fs.existsSync(file)) return null;
+  let text: string;
+  try {
+    const size = fs.statSync(file).size;
+    const fd = fs.openSync(file, "r");
+    try {
+      const n = Math.min(size, TITLE_SCAN_BYTES);
+      const buf = Buffer.alloc(n);
+      fs.readSync(fd, buf, 0, n, size - n);
+      text = buf.toString("utf8");
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return null;
+  }
+  for (const [type, key] of [["custom-title", "customTitle"], ["ai-title", "aiTitle"]]) {
+    const at = text.lastIndexOf(`"type":"${type}"`);
+    if (at < 0) continue;
+    const start = text.lastIndexOf("\n", at) + 1;
+    const end = text.indexOf("\n", at);
+    try {
+      const v = (JSON.parse(text.slice(start, end < 0 ? undefined : end)) as Record<string, unknown>)[key];
+      if (typeof v === "string" && v.trim()) return v.trim().slice(0, 80);
+    } catch {
+      // a half-written last line: try the other kind
+    }
+  }
+  return null;
+}
+
 function clip(s: string, n: number): string {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length > n ? t.slice(0, Math.max(0, n - 1)) + "…" : t;

@@ -4,11 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "description": "AI Office - Claude Code sessions as farmers on an isometric office floor",
+  "bin": {
+    "ai-office": "scripts/office.mjs"
+  },
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "setup": "npm install && node scripts/hooks.mjs install && npm run build",
+    "office": "node scripts/office.mjs",
+    "setup": "npm install && node scripts/office.mjs install",
     "server": "node server/index.ts",
     "web": "vite",
     "dev": "node scripts/dev.mjs",
@@ -27,7 +31,10 @@
     "service:install": "node scripts/service.mjs install",
     "service:uninstall": "node scripts/service.mjs uninstall",
     "service:status": "node scripts/service.mjs status",
-    "service:logs": "node scripts/service.mjs logs"
+    "service:logs": "node scripts/service.mjs logs",
+    "service:start": "node scripts/service.mjs start",
+    "service:stop": "node scripts/service.mjs stop",
+    "service:restart": "node scripts/service.mjs restart"
   },
   "devDependencies": {
     "pixi.js": "^8.6.0",

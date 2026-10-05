@@ -8,7 +8,20 @@ import { isoWeek, loadConfig, matchProject, Notion, renderEntry } from "./notion
 import type { NotionConfig } from "./notion.ts";
 import { Store } from "./store.ts";
 
-const config = loadConfig()!;
+// a team table like the one in ~/.ai-office/notion.json (fake page IDs)
+const config: NotionConfig = {
+  pages: { owner: "owner00000000000000000000000000", weekly: "weekly0000000000000000000000000", daily: "3d54a2561dae80958657ecab28fe6f33" },
+  projects: [
+    { no: 1, name: "과수 환경 내 레이더를 이용한 이동 및 고정 물체 검출", short: "레이더", pageId: "p1", location: "", match: ["radar_base_obstacle_detection", "20260902"] },
+    { no: 2, name: "과수 환경 내 깊이 추정 학습 모델 개발", short: "깊이추정", pageId: "p2", location: "", match: ["depth_estimation"] },
+    { no: 3, name: "과수 환경 내 2차원 영역 분할 및 Out-of-Distribution 모델 개발", short: "영역분할-OOD", pageId: "p3", location: "", match: ["seg_ood_agmo"] },
+  ],
+};
+
+test("the template in the repo counts as not configured", () => {
+  assert.equal(loadConfig(path.join(import.meta.dirname, "..", "config", "notion.example.json")), null);
+  assert.equal(loadConfig(path.join(os.tmpdir(), "no-such-notion.json")), null);
+});
 
 test("ISO week labels match the 주간보고 page titles", () => {
   assert.equal(isoWeek(new Date(2026, 8, 28).getTime()), "2026-W40"); // Mon

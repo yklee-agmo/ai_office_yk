@@ -47,7 +47,7 @@ async function search(query, project, limit) {
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(5000) });
   } catch {
-    console.error(`AI Office 서버가 꺼져 있어요 (127.0.0.1:${PORT}). 확인: npm run service:status`);
+    console.error(`AI Office 서버가 꺼져 있어요 (127.0.0.1:${PORT}). 확인: ai-office status`);
     return 1;
   }
   if (!res.ok) {

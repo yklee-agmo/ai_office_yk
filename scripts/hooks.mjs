@@ -122,7 +122,7 @@ if (import.meta.url === pathToFileURL(path.resolve(process.argv[1] ?? "")).href)
     const s = status(file);
     if (args.includes("--json")) console.log(JSON.stringify(s));
     else if (s.ok) console.log(`${file}: AI Office hook installed (${s.events} events + memory) -> ${s.hook}`);
-    else if (s.ours) console.log(`${file}: AI Office hook incomplete or points to another folder (${s.events}/${EVENTS.length} events, memory ${s.memory}, ${s.stale} stale) - run: npm run hooks:install`);
-    else console.log(`${file}: AI Office hook not installed - run: npm run hooks:install`);
+    else if (s.ours) console.log(`${file}: AI Office hook incomplete or points to another folder (${s.events}/${EVENTS.length} events, memory ${s.memory}, ${s.stale} stale) - run: ai-office install`);
+    else console.log(`${file}: AI Office hook not installed - run: ai-office install`);
   }
 }

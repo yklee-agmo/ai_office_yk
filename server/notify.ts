@@ -3,6 +3,7 @@
 // until it is resolved (or REPEAT_HOURS passed). Delivery: the account's claude.ai Gmail connector
 // (`claude -p`), falling back to SMTP (~/.ai-office/secrets.json) - e.g. when every account is limited.
 // Every alert also goes to the browser right away (Notification API).
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,9 +13,12 @@ import { runClaude } from "./oneshot.ts";
 import type { OneShot } from "./oneshot.ts";
 import { sendSmtp } from "./smtp.ts";
 import type { SmtpConfig } from "./smtp.ts";
+import { OFFICE_HOME } from "./store.ts";
 import type { Store } from "./store.ts";
 
-const CONFIG = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "config", "notify.json");
+/** defaults in the repo, the user's own values (recipient …) in ~/.ai-office/notify.json */
+const DEFAULTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "config", "notify.json");
+export const NOTIFY_CONFIG = path.join(OFFICE_HOME, "notify.json");
 const SEND_TOOLS = ["ToolSearch", "mcp__claude_ai_Gmail__send_message"];
 const KIND_LABEL: Record<AlertKind, string> = {
   limit: "한도 도달", "no-account": "사용 가능한 계정 없음", push: "push 실패", secret: "비밀정보 감지",
@@ -29,13 +33,28 @@ export interface NotifyConfig {
   officeUrl: string;
 }
 
-export function loadNotifyConfig(file = CONFIG): NotifyConfig {
-  const base: NotifyConfig = { to: "", batchMinutes: 2, permissionWaitMinutes: 10, repeatHours: 6, officeUrl: "http://127.0.0.1:4848" };
+const readJson = (file: string): Partial<NotifyConfig> => {
   try {
-    return { ...base, ...(JSON.parse(fs.readFileSync(file, "utf8")) as Partial<NotifyConfig>) };
+    return JSON.parse(fs.readFileSync(file, "utf8")) as Partial<NotifyConfig>;
   } catch {
-    return base;
+    return {};
   }
+};
+
+/** the user's git e-mail is the default recipient until one is set */
+function gitEmail(): string {
+  try {
+    return execFileSync("git", ["config", "--global", "user.email"], { encoding: "utf8", windowsHide: true }).trim();
+  } catch {
+    return "";
+  }
+}
+
+export function loadNotifyConfig(defaults = DEFAULTS, user = NOTIFY_CONFIG): NotifyConfig {
+  const base: NotifyConfig = { to: "", batchMinutes: 2, permissionWaitMinutes: 10, repeatHours: 6, officeUrl: "http://127.0.0.1:4848" };
+  const c = { ...base, ...readJson(defaults), ...readJson(user) };
+  delete (c as { _comment?: string })._comment;
+  return { ...c, to: c.to || gitEmail() };
 }
 
 export function loadSmtp(home: string): SmtpConfig | null {

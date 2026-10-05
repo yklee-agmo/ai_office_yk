@@ -28,3 +28,7 @@ Thumbs.db
 
 # web build
 web/dist/
+
+# personal settings live in ~/.ai-office (never commit page IDs or e-mail addresses)
+config/notion.json
+config/secrets.json

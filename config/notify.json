@@ -1,6 +1,6 @@
 {
-  "_comment": "이메일 알림 (docs/SPEC.md 4.8). to는 화면에서 바꿀 수 있음. SMTP 예비 계정은 ~/.ai-office/secrets.json (git 제외)",
-  "to": "yklee@agmo.farm",
+  "_comment": "이메일 알림 기본값 (docs/SPEC.md 4.8). 받는 주소는 사람마다 다르니 여기 넣지 않는다: ai-office notify --to <메일> 또는 화면 🔔 카드 (비우면 git user.email). SMTP 예비 계정은 ~/.ai-office/secrets.json",
+  "to": "",
   "batchMinutes": 2,
   "permissionWaitMinutes": 10,
   "repeatHours": 6,

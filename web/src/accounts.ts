@@ -132,8 +132,8 @@ export class AccountsPanel {
     modeSec.append(seg, this.hint, this.err);
 
     const foot = el("div", "acc-foot");
-    foot.append("계정 추가: ", el("code", undefined, "npm run account:add <이름>"), " → ",
-      el("code", undefined, "npm run account:login <이름>"));
+    foot.append("계정 추가: ", el("code", undefined, "ai-office account add <이름>"), " → ",
+      el("code", undefined, "ai-office account login <이름>"));
 
     this.pop.append(title, this.list, modeSec, foot);
     document.body.appendChild(this.pop);

@@ -1,4 +1,5 @@
-// Notion records (docs/SPEC.md 4.7), following the team rules in config/notion.json:
+// Notion records (docs/SPEC.md 4.7), following the user's team rules in ~/.ai-office/notion.json
+// (personal: page IDs and project table; template: config/notion.example.json, `ai-office notion init`):
 //   - a memory summary of a mapped project becomes a daily-log entry
 //     ("## [HH:MM] 축약명 · 제목") appended to today's page under 일일정리 (created if missing);
 //   - "confirm" mode keeps entries in a queue until they are sent from the web, "auto" sends them;
@@ -10,14 +11,15 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { FloorView, MemorySummary, NotionEntry, NotionMode, NotionProject, NotionView } from "../shared/types.ts";
 import type { Floors } from "./floors.ts";
 import { runClaude } from "./oneshot.ts";
 import type { OneShot } from "./oneshot.ts";
+import { OFFICE_HOME } from "./store.ts";
 import type { Store } from "./store.ts";
 
-const CONFIG = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "config", "notion.json");
+/** per user, never in the repo: page IDs differ for every person */
+export const NOTION_CONFIG = path.join(OFFICE_HOME, "notion.json");
 const MODEL = process.env.AI_OFFICE_NOTION_MODEL ?? "haiku";
 const AUTO_DELAY_MS = 60_000;
 const WEEKLY_TTL_MS = 60 * 60_000;
@@ -31,9 +33,11 @@ export interface NotionConfig {
   projects: NotionProject[];
 }
 
-export function loadConfig(file = CONFIG): NotionConfig | null {
+export function loadConfig(file = NOTION_CONFIG): NotionConfig | null {
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8")) as NotionConfig;
+    const c = JSON.parse(fs.readFileSync(file, "utf8")) as NotionConfig;
+    // the template still has placeholders: treat as "not configured"
+    return c.pages?.daily && !/^<|여기에/.test(c.pages.daily) ? c : null;
   } catch {
     return null;
   }
@@ -140,6 +144,8 @@ export class Notion {
     const mapping: Record<string, number | null> = {};
     for (const f of this.floors.list()) mapping[f.key] = this.projectOf(f.key)?.no ?? null;
     return {
+      configured: !!this.config,
+      configFile: NOTION_CONFIG,
       mode: this.mode,
       connected: status?.connected ?? null,
       checkedAt: status?.at ?? null,
@@ -275,8 +281,9 @@ export class Notion {
 
   /** Is the Notion connector usable from this PC's account? (reads the owner page, writes nothing) */
   async check(): Promise<NotionView> {
+    this.config = loadConfig(); // picks up a freshly edited ~/.ai-office/notion.json without a restart
     if (!this.config) {
-      this.setStatus(false, "config/notion.json 없음");
+      this.setStatus(false, `노션 설정 없음: ai-office notion init 후 ${NOTION_CONFIG} 편집`);
       return this.view();
     }
     const prompt = [LOAD(TOOLS), `notion-fetch로 노션 페이지 ${this.config.pages.owner} 를 읽고, 그 페이지 제목만 JSON으로 출력한다: {"title":"..."} / 읽을 수 없으면 {"error":"이유"}`].join("\n");

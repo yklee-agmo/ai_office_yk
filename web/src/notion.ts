@@ -91,6 +91,11 @@ export class NotionCard {
     if (!v) return;
     const floor = this.floor();
 
+    if (!v.configured) {
+      this.body.append(el("div", "ntn-hint",
+        `노션 설정이 아직 없어요. 터미널에서 "ai-office notion init" 을 실행하고 ${v.configFile} 에 내 페이지 ID와 프로젝트 표를 채운 뒤 [연결 확인]을 누르세요.`));
+    }
+
     // connection
     const conn = el("div", "ntn-row");
     const state = v.connected === null ? "아직 확인 안 함" : v.connected ? "연결됨" : `연결 안 됨 — ${v.error ?? ""}`;

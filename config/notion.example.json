@@ -1,0 +1,30 @@
+{
+  "_comment": "노션 기록 설정 예시. 복사본은 ai-office notion init 으로 ~/.ai-office/notion.json 에 만들고, 자기 페이지 ID로 채운다. 페이지 ID = 노션 페이지 URL 끝의 32자리. match = 이 프로젝트로 볼 폴더 이름(저장소 폴더명). 레포에는 개인 설정을 올리지 않는다.",
+  "pages": {
+    "owner": "<내 이름 페이지 ID>",
+    "weekly": "<주간보고 페이지 ID>",
+    "daily": "<일일정리 페이지 ID>"
+  },
+  "projects": [
+    {
+      "no": 1,
+      "name": "예시: 과수 환경 내 레이더를 이용한 물체 검출",
+      "short": "레이더",
+      "pageId": "<프로젝트 페이지 ID>",
+      "location": "로컬 /home/me/work/radar",
+      "match": [
+        "radar"
+      ]
+    },
+    {
+      "no": 2,
+      "name": "예시: 3차원 시각화 툴 개발",
+      "short": "3차원시각화",
+      "pageId": "<프로젝트 페이지 ID>",
+      "location": "로컬 /home/me/work/3d_vis",
+      "match": [
+        "3d_vis"
+      ]
+    }
+  ]
+}

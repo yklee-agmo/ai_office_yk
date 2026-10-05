@@ -193,7 +193,7 @@ export function accountEnv(name, base = process.env) {
 /** Spawn `claude auth login` interactively for an account. Resolves with the exit code. */
 export function loginAccount(name) {
   if (name !== "default" && !fs.existsSync(accountDir(name))) {
-    return Promise.reject(new Error(`no such account: ${name}; run: npm run account:add ${name}`));
+    return Promise.reject(new Error(`no such account: ${name}; run: ai-office account add ${name}`));
   }
   const env = accountEnv(name);
   const run = (shell) => new Promise((resolve, reject) => {
@@ -211,7 +211,7 @@ export function loginInstructions(name) {
   const dir = accountDir(name);
   return [
     `Log in to account "${name}":`,
-    `  npm run account:login ${name}`,
+    `  ai-office account login ${name}`,
     `or manually:`,
     `  PowerShell: $env:CLAUDE_CONFIG_DIR="${dir}"; claude auth login`,
     `  bash:       CLAUDE_CONFIG_DIR="${dir}" claude auth login`,

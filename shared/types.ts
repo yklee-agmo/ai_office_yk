@@ -187,6 +187,9 @@ export interface NotionEntry {
   createdAt: number;
 }
 export interface NotionView {
+  /** ~/.ai-office/notion.json exists and is filled in */
+  configured: boolean;
+  configFile: string;
   mode: NotionMode;
   /** null = not checked yet */
   connected: boolean | null;

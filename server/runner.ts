@@ -161,7 +161,7 @@ export class Runner {
   allLimitedMessage(): string {
     const t = this.accounts.nextFree();
     const at = t ? new Date(t).toTimeString().slice(0, 5) : null;
-    return `쓸 수 있는 Claude 계정이 없어요 (모두 한도${at ? `, ${at}부터 가능` : ""}). 계정 추가: npm run account:add <이름>`;
+    return `쓸 수 있는 Claude 계정이 없어요 (모두 한도${at ? `, ${at}부터 가능` : ""}). 계정 추가: ai-office account add <이름>`;
   }
 
   /**

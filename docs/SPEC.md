@@ -301,7 +301,7 @@ office/1007-sensor-data-cleanup-gamja
 
 정리 규칙은 사용자가 이미 운영하는 **팀 노션 규칙**(work_manager의 `work_on.md`)을 그대로 따른다. (확정 2026-10-05)
 
-**설정: `config/notion.json`** (work_on.md 사본)
+**설정: `~/.ai-office/notion.json`** (사람마다 다름, 레포에는 틀 `config/notion.example.json`만. `ai-office notion init`)
 - 공통 페이지 ID: 이율경(owner), 주간보고(weekly), 일일정리(daily)
 - 프로젝트 표: 번호, 정식 명칭, 축약명, 노션 페이지 ID, 작업 위치, `match`(이 프로젝트로 볼 폴더 이름)
 - 표가 실제와 다르면 오피스가 고치지 않는다. 원본(work_on.md)을 고친 뒤 사본을 갱신한다.
@@ -349,7 +349,7 @@ office/1007-sensor-data-cleanup-gamja
 - **발송 방식 (확정 2026-10-05)**: 기본은 계정의 **claude.ai Gmail 커넥터**(`claude -p --model haiku`, send_message 도구만 허용, 받는 주소 고정). 1회 약 $0.05.
   - 예비: Gmail로 못 보내면(모든 계정 한도 등) **SMTP**로 직접 보낸다. 의존성 없는 자체 SMTP(465 TLS, AUTH LOGIN).
   - SMTP 계정은 `~/.ai-office/secrets.json`의 `{"smtp": {"host","port","user","pass","from"}}` (git 제외). Gmail이면 앱 비밀번호.
-  - 받는 주소·묶음 간격·승인 대기 시간은 `config/notify.json`, 받는 주소는 화면("🔔 알림")에서도 변경.
+  - 묶음 간격·승인 대기 시간 기본값은 `config/notify.json`, 받는 주소는 사람마다 `~/.ai-office/notify.json`(`ai-office notify --to`, 기본 git user.email) 또는 화면("🔔 알림").
   - 구현된 알림: 한도 도달(자동 교대/수동 대기), 사용 가능한 계정 없음, push 실패·충돌, 비밀정보 감지, 승인 대기(10분), 인증 만료. 원격 PC 오프라인은 P4.
 - **메일 폭주 방지**: 2분 안의 알림은 한 통으로 묶고, 같은 문제(키)는 해결될 때까지(최대 6시간) 다시 보내지 않는다.
 - 메일 본문에 오피스 화면 링크(LAN 주소)를 넣어 바로 해당 층·캐릭터로 이동할 수 있게 한다.

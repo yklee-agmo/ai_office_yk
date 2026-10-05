@@ -233,7 +233,7 @@ function processHook(payload: HookEvent, replay = false) {
     const name = s.account ?? account;
     notifier.raise({
       kind: "auth", key: `auth:${name}`, title: `${name} 계정 로그인이 풀렸어요`,
-      lines: [`세션: ${s.name} · ${s.project}`, name === "default" ? "터미널에서 claude 로 다시 로그인하세요." : `npm run account:login ${name}`],
+      lines: [`세션: ${s.name} · ${s.project}`, name === "default" ? "터미널에서 claude 로 다시 로그인하세요." : `ai-office account login ${name}`],
       floor: s.floor, sessionId: s.id,
     });
   }
@@ -449,7 +449,7 @@ server.listen(PORT, HOST, () => {
     `${replayed ? `, ${replayed} spooled events replayed` : ""}${settled ? `, ${settled} stale sessions settled` : ""})`);
   void hookStatus(accounts).then((hooks) => {
     for (const h of hooks.filter((x) => !x.ok)) {
-      console.warn(`[ai-office] hook missing for account "${h.account}" (${h.file}) - sessions will not appear. Run: npm run hooks:install (or use the button in the UI)`);
+      console.warn(`[ai-office] hook missing for account "${h.account}" (${h.file}) - sessions will not appear. Run: ai-office install (or use the button in the UI)`);
     }
   });
 });

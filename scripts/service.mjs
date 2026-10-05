@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Run the AI Office server automatically in the background.
-//   node scripts/service.mjs install | uninstall [--stop] | status | logs
+//   node scripts/service.mjs install | uninstall [--stop] | status | logs | start | stop | restart
 // Windows: per-user scheduled task "AI Office" (at logon) running a hidden .vbs launcher,
 //          or, if the task cannot be created, the same .vbs in the user's Startup folder.
 // Linux:   systemd user unit ~/.config/systemd/user/ai-office.service
@@ -173,9 +173,10 @@ function windowsInstall() {
   return vbs;
 }
 
-function linuxHasSystemctl() {
+function linuxHasSystemctl(quiet = false) {
   const r = run("systemctl", ["--version"]);
   if (r.status === 0) return true;
+  if (quiet) return false;
   console.error("error: systemctl not found - this needs systemd (user services). Run the server manually: npm run server");
   process.exitCode = 1;
   return false;
@@ -210,6 +211,38 @@ function windowsStop() {
     const k = run("taskkill", ["/PID", String(pid), "/F"]);
     console.log(k.status === 0 ? `stopped PID ${pid}` : `taskkill ${pid} failed: ${out(k)}`);
   }
+}
+
+/** stop whatever serves the office port (systemd unit first on Linux) */
+export function stopServer() {
+  if (process.platform === "win32") return windowsStop();
+  if (linuxHasSystemctl(true) && run("systemctl", ["--user", "is-active", UNIT]).stdout?.trim() === "active") {
+    const r = run("systemctl", ["--user", "stop", UNIT]);
+    return console.log(r.status === 0 ? `stopped ${UNIT}` : `systemctl stop: ${out(r)}`);
+  }
+  const r = run("fuser", ["-k", `${port()}/tcp`]);
+  console.log(r.status === 0 ? `stopped the server on port ${port()}` : `nothing listening on port ${port()}`);
+}
+
+/** start in the background the same way the auto-start does (or directly when it is not installed) */
+export async function startServer() {
+  if (await health()) return console.log(`server already answering on port ${port()}`);
+  if (process.platform === "win32" && fs.existsSync(vbsFile())) {
+    spawn("wscript.exe", [vbsFile()], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  } else if (process.platform === "linux" && fs.existsSync(unitFile()) && linuxHasSystemctl(true)) {
+    const r = run("systemctl", ["--user", "start", UNIT]);
+    if (r.status !== 0) console.log(`systemctl start: ${out(r)}`);
+  } else {
+    rotateLog(logFile());
+    const fd = fs.openSync(logFile(), "a");
+    spawn(process.execPath, [SERVER], { cwd: ROOT, detached: true, stdio: ["ignore", fd, fd], windowsHide: true }).unref();
+  }
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (await health()) return console.log(`started: http://127.0.0.1:${port()}`);
+  }
+  console.log(`not answering yet - check the log: ${logFile()}`);
+  process.exitCode = 1;
 }
 
 export async function main(args) {
@@ -269,12 +302,20 @@ export async function main(args) {
     const ok = await health();
     console.log(`server http://127.0.0.1:${port()}/api/health: ${ok ? "answering" : "not answering"}`);
     console.log(`log: ${logFile()}`);
+  } else if (cmd === "start") {
+    await startServer();
+  } else if (cmd === "stop") {
+    stopServer();
+  } else if (cmd === "restart") {
+    stopServer();
+    await new Promise((r) => setTimeout(r, 800));
+    await startServer();
   } else if (cmd === "logs") {
     const log = logFile();
     if (!fs.existsSync(log)) return console.log(`no log yet: ${log}`);
     console.log(tail(fs.readFileSync(log, "utf8"), 50));
   } else {
-    console.log("usage: node scripts/service.mjs install | uninstall [--stop] | status | logs");
+    console.log("usage: node scripts/service.mjs install | uninstall [--stop] | status | logs | start | stop | restart");
     process.exitCode = 1;
   }
 }

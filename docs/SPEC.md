@@ -394,7 +394,12 @@ office/1007-sensor-data-cleanup-gamja
 - git 저장소면 `~/.ai-office/worktrees/`에 세션 worktree + `office/<MMDD>-<slug>-<이름>` 브랜치를 만든다. 턴 끝(Stop)마다 커밋, 10분 조용하면 자동 push(또는 패널의 push 버튼). 도구 캐시(`graft/`, `.ignore`, `.playwright-mcp/` …)는 저장소 로컬 exclude로 커밋에서 뺀다.
 - 터미널에서 띄운 세션은 사용자의 브랜치를 건드리지 않고, 미push 커밋 수만 표시한다.
 - 보안: 쓰기 API는 서버 시작마다 바뀌는 토큰 + 허용된 Origin 필요, hook 엔드포인트는 브라우저 요청 거부.
-- 아직 안 한 것: PR 생성/병합 버튼, 작업 브랜치 정리(worktree 삭제), 견습생 결과를 출하 트럭에 싣는 연출.
+- PR/병합/정리 (상세 패널 Git 섹션, gh CLI):
+  - [PR 만들기]: 남은 커밋을 push한 뒤 기본 브랜치로 PR. 제목 = 한국어 작업 제목, 본문 = 세션 요약(한 일·결정·남은 일) + 커밋 목록.
+  - [병합]: 사용자 확인 후 squash 병합(저장소가 막았으면 merge/rebase), 이어서 worktree·로컬·원격 세션 브랜치 삭제. 충돌·초안·미push면 거절.
+  - [작업 정리]: PR 없이 끝낼 때. 커밋 안 된 변경이나 미push 커밋이 있으면 거절. worktree와 로컬 브랜치만 지우고 원격 브랜치는 남긴다. 정리한 세션은 더 이어갈 수 없다.
+  - 병합 실패는 이메일 알림(4.8)으로도 보낸다. 사용자의 원래 작업 폴더(main 체크아웃)는 건드리지 않는다.
+- 아직 안 한 것: 견습생 결과를 출하 트럭에 싣는 연출.
 
 ### 상시 실행과 재시작 (P2 이후 보강)
 - 자동 시작: `npm run service:install` — Windows 작업 스케줄러(로그온), 관리자 권한이 없으면 시작프로그램 폴더로 대체. Ubuntu systemd 사용자 서비스(부팅 시 시작하려면 `sudo loginctl enable-linger $USER`).

@@ -1,7 +1,7 @@
 // Session detail panel: slides in from the right (bottom sheet on narrow screens).
 import "./panel.css";
 import { LEVEL_RULES } from "../../shared/types.ts";
-import type { ApprenticeKind, SessionView } from "../../shared/types.ts";
+import type { ApprenticeKind, PrView, SessionView } from "../../shared/types.ts";
 
 export interface EventRow { event: string; tool: string | null; ts: number }
 
@@ -10,6 +10,9 @@ export interface PanelApi {
   sendMessage?(sessionId: string, text: string): Promise<void>;
   stop?(sessionId: string): Promise<void>;
   push?(sessionId: string): Promise<void>;
+  /** PR / merge / worktree clean-up of a web session branch */
+  git?(sessionId: string, action: "pr" | "merge" | "cleanup"): Promise<void>;
+  refreshPr?(sessionId: string): Promise<void>;
   /** continue the session on another Claude account */
   switchAccount?(sessionId: string, account: string): Promise<void>;
   /** account choices for the picker (see accounts.ts accountOptions) */
@@ -18,7 +21,15 @@ export interface PanelApi {
 
 /** Fields the server may add later; read defensively. */
 type WideSession = SessionView & { branch?: string; unpushed?: number; managed?: boolean; shipping?: string;
-  account?: string | null; lastError?: string | null };
+  account?: string | null; lastError?: string | null; pr?: PrView | null; cleaned?: boolean };
+
+const PR_STATE: Record<PrView["state"], string> = { open: "열림", merged: "병합됨", closed: "닫힘" };
+const GIT_CONFIRM: Record<"pr" | "merge" | "cleanup", string | null> = {
+  pr: null,
+  merge: "PR을 기본 브랜치에 병합하고, 작업 폴더와 세션 브랜치(로컬·원격)를 정리할까요?",
+  cleanup: "작업 폴더(worktree)와 로컬 브랜치를 지울까요? 원격 브랜치와 PR은 남아요. 이 세션은 더 이어갈 수 없어요.",
+};
+const GIT_BUSY: Record<"pr" | "merge" | "cleanup", string> = { pr: "PR 만드는 중…", merge: "병합 중…", cleanup: "정리 중…" };
 
 const STATE_LABEL: Record<string, string> = {
   idle: "대기", thinking: "계획/대화", working: "작업 중", waiting: "확인 필요", done: "완료 후 대기",
@@ -105,6 +116,8 @@ export class DetailPanel {
       const t = e.target as HTMLElement;
       if (t.closest(".dp-push")) void this.doPush(t.closest(".dp-push") as HTMLButtonElement);
       if (t.closest(".dp-switch")) void this.doSwitch(t.closest(".dp-switch") as HTMLButtonElement);
+      const g = t.closest<HTMLButtonElement>(".dp-gitact");
+      if (g) void this.doGit(g, g.dataset.act as "pr" | "merge" | "cleanup");
     });
     host.appendChild(this.el);
   }
@@ -127,6 +140,8 @@ export class DetailPanel {
     this.el.classList.add("open");
     this.el.setAttribute("aria-hidden", "false");
     void this.loadEvents();
+    const w = s as WideSession;
+    if (switched && w.managed && w.branch && !w.cleaned) void this.api.refreshPr?.(s.id).catch(() => {});
   }
 
   update(s: SessionView): void {
@@ -177,13 +192,7 @@ export class DetailPanel {
     if (s.lastError) parts.push(`<section class="dp-sec"><div class="dp-alert">⚠ ${esc(s.lastError)}</div></section>`);
     parts.push(this.accountHtml(s));
 
-    if (s.branch) {
-      const n = typeof s.unpushed === "number" ? s.unpushed : 0;
-      const pushBtn = this.api.push
-        ? `<button class="dp-btn dp-push" type="button"${n > 0 ? "" : " disabled"}>push</button>` : "";
-      parts.push(`<section class="dp-sec dp-git"><h3>Git</h3><span class="dp-branch">${esc(s.branch)}</span>` +
-        `<div class="dp-git-row"><span>미push 커밋 ${n}개</span>${pushBtn}</div></section>`);
-    }
+    if (s.branch) parts.push(this.gitHtml(s));
 
     this.body.innerHTML = parts.join("");
     this.renderFoot(s);
@@ -368,6 +377,52 @@ export class DetailPanel {
     }
     this.eventsLoaded = true;
     this.renderEvents();
+  }
+
+  private gitHtml(s: WideSession): string {
+    const n = typeof s.unpushed === "number" ? s.unpushed : 0;
+    const head = `<section class="dp-sec dp-git"><h3>Git</h3><span class="dp-branch">${esc(s.branch ?? "")}</span>`;
+    if (s.cleaned) {
+      const pr = s.pr ? ` · <a href="${esc(s.pr.url)}" target="_blank" rel="noopener">PR #${s.pr.number} ${PR_STATE[s.pr.state]}</a>` : "";
+      return `${head}<div class="dp-git-row"><span class="dp-muted">작업 폴더 정리 완료${pr}</span></div></section>`;
+    }
+    const busy = ACTIVE_STATES.has(s.state);
+    const pushBtn = this.api.push
+      ? `<button class="dp-btn dp-push" type="button"${n > 0 ? "" : " disabled"}>push</button>` : "";
+    const rows = [`<div class="dp-git-row"><span>미push 커밋 ${n}개</span>${pushBtn}</div>`];
+    if (this.api.git && s.managed) {
+      const pr = s.pr ?? null;
+      const btn = (act: string, label: string, cls = "") =>
+        `<button class="dp-btn dp-gitact ${cls}" type="button" data-act="${act}"${busy ? " disabled" : ""}>${label}</button>`;
+      const prLine = pr
+        ? `<a href="${esc(pr.url)}" target="_blank" rel="noopener">PR #${pr.number}</a> ${PR_STATE[pr.state]}` +
+          (pr.state === "open" ? (pr.mergeable === false ? " · ⚠ 충돌" : pr.draft ? " · 초안" : pr.mergeable ? " · 병합 가능" : " · 확인 중") : "")
+        : "PR 없음";
+      const acts: string[] = [];
+      if (!pr || pr.state === "closed") acts.push(btn("pr", "PR 만들기"));
+      if (pr?.state === "open") acts.push(btn("merge", "병합", "primary"));
+      if (pr?.state !== "open" && n === 0) acts.push(btn("cleanup", "작업 정리", pr?.state === "merged" ? "" : "danger"));
+      rows.push(`<div class="dp-git-row"><span>${prLine}</span><span class="dp-git-acts">${acts.join("")}</span></div>`);
+      if (busy) rows.push(`<div class="dp-muted">작업이 끝나면 PR·병합·정리를 할 수 있어요</div>`);
+    }
+    return `${head}${rows.join("")}</section>`;
+  }
+
+  private async doGit(btn: HTMLButtonElement, act: "pr" | "merge" | "cleanup"): Promise<void> {
+    const id = this.sessionId;
+    if (!id || !this.api.git || btn.disabled) return;
+    const ask = GIT_CONFIRM[act];
+    if (ask && !confirm(ask)) return;
+    btn.disabled = true;
+    btn.textContent = GIT_BUSY[act];
+    try {
+      await this.api.git(id, act);
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = "실패";
+      alert(errMsg(e));
+      this.render();
+    }
   }
 
   private async doPush(btn: HTMLButtonElement): Promise<void> {

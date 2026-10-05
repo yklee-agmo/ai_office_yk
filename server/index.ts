@@ -380,6 +380,10 @@ route("POST", "/api/sessions/:id/stop", true, (_req, res, [id]) => {
 route("POST", "/api/sessions/:id/push", true, async (_req, res, [id]) => {
   json(res, 200, await runner.pushNow(decodeURIComponent(id)));
 });
+route("GET", "/api/sessions/:id/pr", false, async (_req, res, [id]) => json(res, 200, { pr: await runner.refreshPr(decodeURIComponent(id)) }));
+route("POST", "/api/sessions/:id/pr", true, async (_req, res, [id]) => json(res, 200, { pr: await runner.openPr(decodeURIComponent(id)) }));
+route("POST", "/api/sessions/:id/merge", true, async (_req, res, [id]) => json(res, 200, await runner.merge(decodeURIComponent(id))));
+route("POST", "/api/sessions/:id/cleanup", true, async (_req, res, [id]) => json(res, 200, await runner.cleanup(decodeURIComponent(id))));
 route("POST", "/api/sessions/:id/switch", true, async (req, res, [id]) => {
   const body = JSON.parse(await readBody(req)) as { account?: string };
   runner.switchAccount(decodeURIComponent(id), body.account ?? "");

@@ -55,6 +55,8 @@ async function main() {
     sendMessage: async (id, text) => void (await api.post(`/api/sessions/${sid(id)}/message`, { text })),
     stop: async (id) => void (await api.post(`/api/sessions/${sid(id)}/stop`)),
     push: async (id) => void (await api.post(`/api/sessions/${sid(id)}/push`)),
+    git: async (id, act) => void (await api.post(`/api/sessions/${sid(id)}/${act}`)),
+    refreshPr: async (id) => void (await fetch(`/api/sessions/${sid(id)}/pr`)),
     switchAccount: async (id, account) => void (await api.post(`/api/sessions/${sid(id)}/switch`, { account })),
     accountOptions: (current) => accountOptions(accountList, current),
   };

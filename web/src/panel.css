@@ -84,3 +84,5 @@
 .dp-switch-row { display: flex; gap: 6px; margin-top: 6px; }
 .dp-acct-sel { flex: 1; min-width: 0; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px;
   padding: 4px 6px; background: #fff; color: var(--ink); }
+.dp-git-acts { display: flex; gap: 6px; }
+.dp-git a { color: inherit; }

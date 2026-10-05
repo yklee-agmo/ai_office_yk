@@ -58,6 +58,10 @@ export interface SessionView {
   branch?: string | null;
   /** commits not pushed yet */
   unpushed?: number;
+  /** pull request of the session branch */
+  pr?: PrView | null;
+  /** worktree and local branch removed (the session can not continue) */
+  cleaned?: boolean;
   /** shipping truck state of the last push */
   shipping?: "idle" | "shipping" | "shipped" | "stuck";
   /** last git / launch error shown in the panel */
@@ -215,4 +219,15 @@ export interface NotifyView {
   smtp: boolean;
   lastResult: { ok: boolean; via?: string; error?: string; at: number } | null;
   recent: AlertView[];
+}
+
+export interface PrView {
+  number: number;
+  url: string;
+  title: string;
+  base: string;
+  state: "open" | "merged" | "closed";
+  /** null = GitHub has not computed it yet */
+  mergeable: boolean | null;
+  draft: boolean;
 }

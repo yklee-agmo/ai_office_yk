@@ -11,6 +11,7 @@ import type { Accounts } from "./accounts.ts";
 import type { Floors } from "./floors.ts";
 import type { AlertInput } from "./notify.ts";
 import { branchName, commitAll, createWorktree, gitInfo, push, slugify, unpushedCount } from "./gitops.ts";
+import { branchCommits, createPr, defaultBranch, dirtyFiles, findPr, mergePr, removeWorktree } from "./pr.ts";
 import type { Sessions } from "./sessions.ts";
 import type { Store } from "./store.ts";
 
@@ -31,6 +32,8 @@ export interface ManagedMeta {
   lastPrompt?: string;
   /** Claude account (config dir) the session runs on */
   account?: string;
+  /** worktree + local branch removed */
+  cleaned?: boolean;
 }
 
 const CONTINUE_PROMPT = "사용량 한도 때문에 Claude 계정을 바꿨어요. 하던 작업을 이어서 진행해 주세요.";
@@ -139,6 +142,7 @@ export class Runner {
   async send(id: string, text: string) {
     const m = this.metas.get(id);
     if (!m) throw new Error("웹에서 시작한 세션만 메시지를 보낼 수 있어요");
+    if (m.cleaned) throw new Error("작업 폴더를 정리한 세션이에요. 새 작업으로 시작해 주세요");
     if (this.procs.has(id)) throw new Error("아직 작업 중이에요. 끝나면 다시 보내 주세요");
     if (!text.trim()) throw new Error("빈 메시지는 보낼 수 없어요");
     this.clearPushTimer(id);
@@ -362,4 +366,104 @@ export class Runner {
     }
     return r;
   }
+
+  /** a session branch that is safe to touch: web session, git branch, not running, not cleaned */
+  private gitMeta(id: string): ManagedMeta & { branch: string } {
+    const m = this.metas.get(id);
+    if (!m?.branch) throw new Error("세션 브랜치가 없어요");
+    if (m.cleaned) throw new Error("이미 정리한 세션이에요");
+    if (this.procs.has(id)) throw new Error("아직 작업 중이에요. 끝난 뒤에 해 주세요");
+    return m as ManagedMeta & { branch: string };
+  }
+
+  /** re-read the PR state from GitHub (panel open, after actions) */
+  async refreshPr(id: string) {
+    const m = this.metas.get(id);
+    if (!m?.branch || m.cleaned) return this.sessions.get(id)?.pr ?? null;
+    const pr = await findPr(m.cwd, m.branch);
+    this.sessions.patch(id, { pr });
+    return pr;
+  }
+
+  /** push what is left, then open a PR to the default branch (title = the Korean task title) */
+  async openPr(id: string) {
+    const m = this.gitMeta(id);
+    const existing = await findPr(m.cwd, m.branch);
+    if (existing?.state === "open") {
+      this.sessions.patch(id, { pr: existing });
+      return existing;
+    }
+    if ((await unpushedCount(m.cwd)) > 0 || !(await findPr(m.cwd, m.branch))) {
+      const r = await this.pushNow(id);
+      if (!r.ok) throw new Error(`push가 안 돼서 PR을 만들 수 없어요: ${r.error ?? ""}`);
+    }
+    const base = await defaultBranch(m.cwd);
+    const commits = await branchCommits(m.cwd, base);
+    if (!commits.length) throw new Error(`${base}와 다른 커밋이 없어요`);
+    const s = this.sessions.get(id);
+    const summary = this.store.summaries(m.floor, 50).find((x) => x.sessionId === id);
+    const list = (title: string, items: string[]) => (items.length ? [`### ${title}`, ...items.map((x) => `- ${x}`), ""] : []);
+    const body = [
+      `AI Office 세션 **${s?.name ?? ""}**의 작업입니다.`,
+      "",
+      `> ${m.title.split("\n")[0]}`,
+      "",
+      ...(summary ? [...list("한 일", summary.progress), ...list("결정사항", summary.decisions), ...list("남은 일", summary.todo)] : []),
+      "### 커밋",
+      ...commits.slice(0, 50).map((c) => `- ${c}`),
+      "",
+      `AI-Office-Session: ${s?.name ?? ""} (${id})`,
+    ].join("\n");
+    const title = m.title.split("\n")[0].trim().slice(0, 72) || m.branch;
+    const r = await createPr(m.cwd, { branch: m.branch, base, title, body });
+    if (!r.pr) throw new Error(`PR 생성 실패: ${r.error}`);
+    this.sessions.patch(id, { pr: r.pr, bubble: `PR #${r.pr.number} 올림` });
+    return r.pr;
+  }
+
+  /** merge the open PR (user's click), then remove the worktree and both branches */
+  async merge(id: string) {
+    const m = this.gitMeta(id);
+    const pr = await findPr(m.cwd, m.branch);
+    if (!pr || pr.state !== "open") throw new Error("열려 있는 PR이 없어요");
+    if (pr.draft) throw new Error("초안(draft) PR은 병합할 수 없어요");
+    if (pr.mergeable === false) throw new Error("충돌이 있어서 병합할 수 없어요. 충돌을 먼저 풀어 주세요");
+    if ((await unpushedCount(m.cwd)) > 0) throw new Error("push 안 된 커밋이 있어요. 먼저 push해 주세요");
+    const r = await mergePr(m.cwd, pr.number);
+    if (!r.ok) {
+      this.alert?.({ kind: "push", key: `merge:${id}`, title: `PR #${pr.number} 병합 실패 (${m.project})`, lines: [`원인: ${r.error ?? ""}`], floor: m.floor, sessionId: id });
+      throw new Error(`병합 실패: ${r.error}`);
+    }
+    this.resolveAlert?.(`merge:${id}`);
+    const merged = (await findPr(m.cwd, m.branch)) ?? { ...pr, state: "merged" as const };
+    this.sessions.patch(id, { pr: merged, bubble: `PR #${pr.number} 병합 완료 (${r.method})` });
+    const c = await this.cleanup(id, true);
+    return { pr: merged, method: r.method, notes: c.notes };
+  }
+
+  /**
+   * Remove the session's worktree and local branch (and the remote branch after a merge).
+   * Refuses when something would be lost: uncommitted changes or commits that are not pushed.
+   */
+  async cleanup(id: string, merged = false) {
+    const m = this.gitMeta(id);
+    const floor = this.floors.get(m.floor);
+    if (!floor) throw new Error("이 세션의 층(프로젝트)을 찾을 수 없어요");
+    if (path.resolve(m.cwd) === path.resolve(floor.cwd)) throw new Error("프로젝트 폴더 자체는 정리하지 않아요");
+    if (fs.existsSync(m.cwd)) {
+      const dirty = await dirtyFiles(m.cwd);
+      if (dirty.length) throw new Error(`커밋 안 된 변경이 ${dirty.length}개 있어요 (${dirty.slice(0, 3).join(", ")})`);
+      if ((await unpushedCount(m.cwd)) > 0) throw new Error("push 안 된 커밋이 있어요. 먼저 push해 주세요");
+    }
+    const pr = merged ? null : await findPr(m.cwd, m.branch).catch(() => null);
+    const deleteRemote = merged || pr?.state === "merged";
+    const r = await removeWorktree(floor.cwd, m.cwd, m.branch, deleteRemote);
+    if (!r.ok) throw new Error(r.error);
+    this.clearPushTimer(id);
+    m.cleaned = true;
+    this.store.saveManaged(m);
+    this.sessions.patch(id, { cleaned: true, unpushed: 0, shipping: "idle", lastError: null, bubble: `정리 완료: ${r.notes.join(", ")}` });
+    return r;
+  }
+
 }

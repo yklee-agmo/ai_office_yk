@@ -33,7 +33,7 @@ npm run service:install  # 로그인할 때 서버가 자동으로 켜지게 (�
 
 - **층**: 프로젝트(git 저장소)마다 한 층. 왼쪽 엘리베이터 패널에서 층을 고릅니다 (⚠ 확인 필요, ● 작업 중, 📦 미push 커밋).
 - **상세 패널**: 농부를 클릭하면 상태·숙련도·최근 기록·브랜치가 나옵니다.
-- **＋ 새 작업**: 지금 층의 프로젝트에서 Claude 세션을 시작합니다. git 저장소면 세션 전용 브랜치(`office/…`)와 작업 폴더를 만들어 그 안에서 일하고, 턴마다 커밋, 10분 쉬면 push합니다(출하 트럭). 웹에서 시작한 세션에는 패널에서 이어서 메시지를 보내거나 중단할 수 있습니다.
+- **＋ 새 작업**: 지금 층의 프로젝트에서 Claude 세션을 시작합니다. git 저장소면 세션 전용 브랜치(`office/…`)와 작업 폴더를 만들어 그 안에서 일하고, 턴마다 커밋, 10분 쉬면 push합니다(출하 트럭). 끝나면 패널에서 **[PR 만들기] → [병합]** (병합 후 작업 폴더·세션 브랜치 자동 정리), PR 없이 끝낼 때는 **[작업 정리]**. 웹에서 시작한 세션에는 패널에서 이어서 메시지를 보내거나 중단할 수 있습니다.
 - **여러 Claude 계정**: 상단 "👤 계정" 카드에서 계정별 구독(Max 5x 등)·한도 상태를 보고, 한도에 걸렸을 때 자동/수동 전환을 고릅니다.
   ```bash
   npm run account:add second     # ~/.ai-office/accounts/second (대화 기록 폴더는 기본 계정과 공유)
@@ -74,7 +74,7 @@ npm run service:install  # 로그인할 때 서버가 자동으로 켜지게 (�
 server/   index.ts (HTTP + SSE), sessions.ts (hook 이벤트 → 상태/구역/레벨/견습생), store.ts (SQLite), hook.mjs (Claude hook)
           floors.ts (층=프로젝트), runner.ts (웹에서 claude 실행·계정 전환), gitops.ts (worktree·커밋·push·비밀정보 검사),
           accounts.ts (계정·한도), security.ts, memory.ts (요약 → memory.md), transcripts.ts (대화 읽기·검색 인덱스),
-          memory-hook.mjs (새 세션에 memory.md 주입), notion.ts (노션 일일정리·주간보고), oneshot.ts (백그라운드 claude -p), notify.ts·smtp.ts (이메일 알림)
+          memory-hook.mjs (새 세션에 memory.md 주입), notion.ts (노션 일일정리·주간보고), oneshot.ts (백그라운드 claude -p), notify.ts·smtp.ts (이메일 알림), pr.ts (PR·병합·worktree 정리)
 web/      Vite + PixiJS 화면 (src/office.ts 층, character.ts 농부·견습생, layout.ts 자리·경로,
           floorbar.ts 층 선택, panel.ts 상세 패널, launch.ts 새 작업, accounts.ts 계정 카드, search.ts 기억 검색, notion.ts 노션 카드, notify.ts 알림 카드)
 shared/   서버와 화면이 함께 쓰는 타입

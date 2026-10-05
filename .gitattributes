@@ -1,0 +1,12 @@
+# 텍스트는 OS와 상관없이 LF로 고정
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+
+# 큰 바이너리는 Git LFS
+*.blend filter=lfs diff=lfs merge=lfs -text
+*.psd filter=lfs diff=lfs merge=lfs -text
+*.fbx filter=lfs diff=lfs merge=lfs -text
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.png binary
+*.webp binary

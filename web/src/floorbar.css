@@ -1,0 +1,6 @@
+/* Folded empty floors (floorbar.ts); the rest of the floor bar is styled in index.html. */
+.floorbar .floor.empty { opacity: .6; }
+.floorbar .floor.empty.on { opacity: 1; }
+.floorbar .floor-empty-toggle { font: inherit; font-size: 11px; color: var(--muted); background: transparent; border: 0;
+  padding: 2px 4px; text-align: left; cursor: pointer; border-radius: 6px; }
+.floorbar .floor-empty-toggle:hover { color: var(--ink); background: #f6efe3; }

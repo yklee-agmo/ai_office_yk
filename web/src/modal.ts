@@ -64,6 +64,8 @@ export function modal<T extends string>(spec: ModalSpec<T>): Promise<T | null> {
   box.append(acts);
   back.append(box);
   document.body.append(back);
+  // the office keeps tracking the mouse under the pop-up: hide its hover tooltip / to-do badges meanwhile
+  document.body.classList.add("md-open");
 
   return new Promise<T | null>((resolve) => {
     const done = (v: T | null) => {
@@ -71,6 +73,7 @@ export function modal<T extends string>(spec: ModalSpec<T>): Promise<T | null> {
       close = null;
       window.removeEventListener("keydown", onKey);
       back.remove();
+      document.body.classList.remove("md-open");
       resolve(v);
     };
     const finish = (v: null) => done(v);

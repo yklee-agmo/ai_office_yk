@@ -619,7 +619,8 @@ server.listen(PORT, HOST, () => {
     `${replayed ? `, ${replayed} spooled events replayed` : ""}${settled ? `, ${settled} stale sessions settled` : ""})`);
   void hookStatus(accounts).then((hooks) => {
     for (const h of hooks.filter((x) => !x.ok)) {
-      console.warn(`[ai-office] hook missing for account "${h.account}" (${h.file}) - sessions will not appear. Run: ai-office install (or use the button in the UI)`);
+      const why = h.badNode ? "runs a bare or missing node" : h.stale ? "points to another folder" : "missing";
+      console.warn(`[ai-office] hook ${why} for account "${h.account}" (${h.file}, checked at startup) - sessions will not appear. Run: ai-office install (or use the button in the UI)`);
     }
   });
 });

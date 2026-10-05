@@ -140,9 +140,11 @@ async function main() {
 
   // hook missing on this PC (fresh clone, another PC, moved folder) -> banner with an install button
   const checkSetup = async () => {
-    const st = await api.get<{ ok: boolean; hooks: { account: string; stale: number }[] }>("/api/setup").catch(() => null);
+    const st = await api.get<{ ok: boolean; hooks: { account: string; stale: number; badNode?: number }[] }>("/api/setup").catch(() => null);
     $("setup").hidden = !st || st.ok;
-    if (st && !st.ok && st.hooks.some((h) => h.stale)) {
+    if (st && !st.ok && st.hooks.some((h) => h.badNode)) {
+      $("setup").querySelector("b")!.textContent = "⚠ AI Office hook이 쓰는 Node 경로를 찾을 수 없어요 (Node 업그레이드/삭제).";
+    } else if (st && !st.ok && st.hooks.some((h) => h.stale)) {
       $("setup").querySelector("b")!.textContent = "⚠ AI Office hook이 예전 폴더를 가리키고 있어요.";
     }
   };

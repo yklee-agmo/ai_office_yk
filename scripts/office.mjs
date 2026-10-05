@@ -105,7 +105,7 @@ async function status() {
     const s = hooks.status(hooks.settingsFile(a.dir));
     const cred = fs.existsSync(path.join(a.dir, ".credentials.json"));
     const sl = statusline.status(statusline.settingsFile(a.dir)).ok;
-    console.log(`계정 ${a.name.padEnd(8)}${mark(s.ok)} hook ${s.ok ? "정상" : "없음/예전 폴더 → ai-office install"} · ${cred ? "로그인됨" : "로그인 필요"}` +
+    console.log(`계정 ${a.name.padEnd(8)}${mark(s.ok)} hook ${s.ok ? "정상" : s.badNode ? "Node 경로 없음 → ai-office install" : "없음/예전 폴더 → ai-office install"} · ${cred ? "로그인됨" : "로그인 필요"}` +
       ` · 상태줄 ${sl ? "캐릭터 이름 표시" : "없음 (ai-office statusline)"}`);
   }
   const notion = path.join(HOME(), "notion.json");

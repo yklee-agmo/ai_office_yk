@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import * as sl from "./statusline.mjs";
+import { NODE } from "./hooks.mjs";
 
 function tmp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aio-statusline-"));
@@ -58,4 +59,20 @@ test("the label names the farmer and its floor", () => {
   assert.equal(sl.label("b", sessions, floors), "🌾 콩이");
   assert.equal(sl.label("c", sessions, floors), null);
   assert.equal(sl.label("a", null, null), null, "office down");
+});
+
+test("the status line runs the absolute node; a bare node is reported as not ok", () => {
+  const { dir, file } = tmp();
+  try {
+    sl.install(file);
+    const s = read(file);
+    assert.ok(s.statusLine.command.startsWith(`"${NODE}" `));
+    s.statusLine.command = `node "${sl.SCRIPT}"`;
+    fs.writeFileSync(file, JSON.stringify(s));
+    assert.equal(sl.status(file).installed, true);
+    assert.equal(sl.status(file).ok, false);
+    assert.equal(sl.install(file).ok, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

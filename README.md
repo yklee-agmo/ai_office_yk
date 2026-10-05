@@ -53,7 +53,8 @@ ai-office open      # 오피스 열기 (바탕화면 아이콘과 같음)
 > `npm link`가 안 되는 환경(권한 등)에서는 저장소 폴더에서 `npm run office -- <명령>`으로 같은 명령을 쓸 수 있습니다.
 > 예: `npm run office -- status`
 
-> **저장소 폴더를 옮겼다면** `ai-office install`을 다시 실행하세요. hook이 저장소의 절대 경로를 가리키기 때문입니다.
+> **저장소 폴더를 옮겼거나 Node를 업그레이드했다면** `ai-office install`을 다시 실행하세요. hook은 저장소와 Node 실행 파일의 절대 경로를 가리킵니다.
+> (nvm·fnm·volta로 설치한 Node는 IDE나 데스크톱 앱에서 켠 Claude의 PATH에 없을 수 있어서, `node` 대신 설치할 때 쓴 Node의 절대 경로를 등록합니다.)
 > 잊어도 오피스 화면 위쪽에 **[지금 설치]** 버튼이 뜹니다.
 
 ## 3. 사용하기
@@ -204,6 +205,7 @@ ai-office notify --to me@example.com    # 받는 주소 (기본: git user.email)
 |---|---|
 | `claude`를 켜도 농부가 안 나와요 | `ai-office status`에서 hook이 ❌이면 `ai-office install`. 서버가 꺼져 있으면 `ai-office start` |
 | 화면이 안 열려요 | `ai-office status` → 서버 ❌이면 `ai-office start`, 그래도 안 되면 `ai-office logs` |
+| Node를 업그레이드했더니 농부가 안 나와요 | hook이 예전 Node 경로를 가리키고 있어요. `ai-office install` (`ai-office status`에 "Node 경로 없음"으로 표시) |
 | 폴더를 옮기거나 다른 PC에서 clone했어요 | 그 PC에서 `npm run setup` (또는 `ai-office install`) |
 | 서버가 꺼져 있던 동안의 작업은요? | hook이 따로 모아 두었다가 서버가 켜지면 순서대로 반영합니다 |
 | PR 만들기가 실패해요 | `gh auth status`로 GitHub 로그인 확인. GitHub 저장소만 지원합니다 |

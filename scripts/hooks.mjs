@@ -7,6 +7,10 @@
 // The hook command holds the absolute path of THIS checkout, so run `install` again on every PC
 // and after moving the folder (`npm run setup` does it). Entries pointing at an older checkout
 // (any ".../server/hook.mjs" or ".../server/memory-hook.mjs") are recognised as ours and replaced.
+// The command runs the absolute path of the node that ran `install` (process.execPath), not a bare
+// "node": Claude started from an IDE or desktop app often has no nvm/fnm/volta node on its PATH and
+// the hook would fail silently. Entries with a bare "node" or a node that no longer exists (upgraded
+// or removed) count as stale, so `install` again after changing node versions.
 // A timestamped backup is written before every change; other hooks are left alone.
 import fs from "node:fs";
 import os from "node:os";
@@ -30,15 +34,35 @@ export function settingsFile(configDir = process.env.CLAUDE_CONFIG_DIR ?? path.j
   return path.join(configDir, "settings.json");
 }
 
+/** node binary that ran this script; hooks and the status line run with it */
+export const NODE = process.execPath.replaceAll("\\", "/");
+/** `"<node>" "<script>"` */
+export const nodeCommand = (script) => `"${NODE}" "${script}"`;
+/** runner of a `<runner> <script>` command: the quoted path, or the bare word (e.g. "node") */
+export function commandRunner(command) {
+  const m = /^\s*(?:"([^"]+)"|(\S+))\s/.exec(command.replaceAll("\\", "/"));
+  return m ? m[1] ?? m[2] : null;
+}
+/** the runner is an absolute node that still exists (a bare "node" depends on the caller's PATH) */
+export const runnerOk = (command) => {
+  const r = commandRunner(command);
+  return r !== null && path.isAbsolute(r) && fs.existsSync(r);
+};
+
 const read = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8") || "{}") : {});
 /** any AI Office hook, including ones left by an older checkout path */
-const OURS = /node\s+"?([^"]*server\/(memory-)?hook\.mjs)"?\s*$/;
+const OURS = /^\s*(?:"[^"]+"|\S+)\s+"?([^"]*server\/(memory-)?hook\.mjs)"?\s*$/;
 const match = (h) => (typeof h?.command === "string" ? OURS.exec(h.command.replaceAll("\\", "/")) : null);
 const isOurs = (h) => match(h) !== null;
-/** "event" | "memory" for an entry pointing at this checkout, else null */
+/** ours, pointing at this checkout, but run by a bare or missing node */
+const badNode = (h) => {
+  const m = match(h);
+  return m !== null && m[1].endsWith(m[2] ? MEMORY_HOOK : HOOK) && !runnerOk(h.command);
+};
+/** "event" | "memory" for an entry pointing at this checkout with a usable node, else null */
 const currentKind = (h) => {
   const m = match(h);
-  if (!m) return null;
+  if (!m || !runnerOk(h.command)) return null;
   if (m[2] && m[1].endsWith(MEMORY_HOOK)) return "memory";
   if (!m[2] && m[1].endsWith(HOOK)) return "event";
   return null;
@@ -69,7 +93,7 @@ function write(file, settings) {
   return backup;
 }
 
-/** ok = every event hook and the SessionStart memory hook point at this checkout, none elsewhere */
+/** ok = every event hook and the SessionStart memory hook point at this checkout with a usable node, none elsewhere */
 export function status(file = settingsFile()) {
   const all = entries(read(file));
   const ours = all.filter(isOurs).length;
@@ -78,6 +102,7 @@ export function status(file = settingsFile()) {
   const memory = all.filter((h) => currentKind(h) === "memory").length;
   return {
     file, hook: HOOK, memoryHook: MEMORY_HOOK, ours, current, events, memory, stale: ours - current,
+    badNode: all.filter(badNode).length,
     ok: events >= EVENTS.length && memory >= 1 && ours === current,
   };
 }
@@ -86,14 +111,14 @@ export function install(file = settingsFile()) {
   const settings = strip(read(file));
   settings.hooks ??= {};
   for (const ev of EVENTS) {
-    const entry = { hooks: [{ type: "command", command: `node "${HOOK}"`, timeout: 5, async: true }] };
+    const entry = { hooks: [{ type: "command", command: nodeCommand(HOOK), timeout: 5, async: true }] };
     if (WITH_MATCHER.has(ev)) entry.matcher = "*";
     (settings.hooks[ev] ??= []).push(entry);
   }
   // synchronous: its stdout becomes part of the new session's context
   settings.hooks.SessionStart.push({
     matcher: MEMORY_MATCHER,
-    hooks: [{ type: "command", command: `node "${MEMORY_HOOK}"`, timeout: 5 }],
+    hooks: [{ type: "command", command: nodeCommand(MEMORY_HOOK), timeout: 5 }],
   });
   return { backup: write(file, settings), ...status(file) };
 }
@@ -113,7 +138,7 @@ if (import.meta.url === pathToFileURL(path.resolve(process.argv[1] ?? "")).href)
   if (cmd === "install") {
     const r = install(file);
     if (r.backup) console.log(`backup: ${r.backup}`);
-    console.log(`installed AI Office hook for ${EVENTS.length} events + SessionStart memory hook in ${file}`);
+    console.log(`installed AI Office hook for ${EVENTS.length} events + SessionStart memory hook in ${file} (node: ${NODE})`);
   } else if (cmd === "uninstall") {
     const r = uninstall(file);
     if (r.backup) console.log(`backup: ${r.backup}`);
@@ -122,6 +147,7 @@ if (import.meta.url === pathToFileURL(path.resolve(process.argv[1] ?? "")).href)
     const s = status(file);
     if (args.includes("--json")) console.log(JSON.stringify(s));
     else if (s.ok) console.log(`${file}: AI Office hook installed (${s.events} events + memory) -> ${s.hook}`);
+    else if (s.badNode) console.log(`${file}: AI Office hook runs a bare or missing node (${s.badNode} entries) - run: ai-office install`);
     else if (s.ours) console.log(`${file}: AI Office hook incomplete or points to another folder (${s.events}/${EVENTS.length} events, memory ${s.memory}, ${s.stale} stale) - run: ai-office install`);
     else console.log(`${file}: AI Office hook not installed - run: ai-office install`);
   }

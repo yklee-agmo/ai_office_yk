@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { install, uninstall, status, EVENTS, HOOK, MEMORY_HOOK, MEMORY_MATCHER } from "./hooks.mjs";
+import { install, uninstall, status, nodeCommand, commandRunner, EVENTS, HOOK, MEMORY_HOOK, MEMORY_MATCHER, NODE } from "./hooks.mjs";
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "ai-office-hooks-"));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -32,8 +32,8 @@ test("install registers 12 async event hooks + 1 sync memory hook", () => {
   const s = load(file);
   const hooks = all(s);
   assert.equal(hooks.length, EVENTS.length + 1);
-  assert.equal(hooks.filter((h) => h.command === `node "${HOOK}"` && h.async === true).length, EVENTS.length);
-  const mem = s.hooks.SessionStart.find((g) => g.hooks[0].command === `node "${MEMORY_HOOK}"`);
+  assert.equal(hooks.filter((h) => h.command === nodeCommand(HOOK) && h.async === true).length, EVENTS.length);
+  const mem = s.hooks.SessionStart.find((g) => g.hooks[0].command === nodeCommand(MEMORY_HOOK));
   assert.equal(mem.matcher, MEMORY_MATCHER);
   assert.equal(mem.matcher, "startup|resume|clear|compact");
   assert.equal(mem.hooks[0].timeout, 5);
@@ -90,7 +90,7 @@ test("status requires the memory hook as well as all event hooks", () => {
   assert.equal(st.ok, false);
 
   const file2 = fresh({
-    hooks: { SessionStart: [{ matcher: MEMORY_MATCHER, hooks: [{ type: "command", command: `node "${MEMORY_HOOK}"` }] }] },
+    hooks: { SessionStart: [{ matcher: MEMORY_MATCHER, hooks: [{ type: "command", command: nodeCommand(MEMORY_HOOK) }] }] },
   });
   assert.equal(status(file2).ok, false);
   assert.equal(status(file2).memory, 1);
@@ -103,4 +103,47 @@ test("uninstall removes both kinds and leaves user hooks", () => {
   assert.equal(r.removed, EVENTS.length + 1);
   assert.deepEqual(load(file), { hooks: { Stop: [{ hooks: [USER_HOOK] }] } });
   assert.equal(uninstall(file).removed, 0);
+});
+
+test("hooks run the absolute node that ran install, not a bare node", () => {
+  const file = fresh();
+  install(file);
+  for (const h of all(load(file))) {
+    assert.equal(commandRunner(h.command), NODE);
+    assert.ok(path.isAbsolute(NODE));
+  }
+  assert.equal(commandRunner('node "/x/server/hook.mjs"'), "node");
+  assert.equal(commandRunner('"C:/Program Files/nodejs/node.exe" "C:/x/server/hook.mjs"'), "C:/Program Files/nodejs/node.exe");
+});
+
+test("a bare or missing node is stale and install repoints it", () => {
+  const bare = fresh();
+  install(bare);
+  const s = load(bare);
+  for (const h of all(s)) h.command = h.command.replace(`"${NODE}"`, "node");
+  fs.writeFileSync(bare, JSON.stringify(s));
+  const st = status(bare);
+  assert.equal(st.ok, false);
+  assert.equal(st.badNode, EVENTS.length + 1);
+  assert.equal(st.stale, EVENTS.length + 1);
+  const r = install(bare);
+  assert.equal(r.ok, true);
+  assert.equal(r.badNode, 0);
+  assert.equal(all(load(bare)).length, EVENTS.length + 1);
+
+  const gone = fresh();
+  install(gone);
+  const g = load(gone);
+  for (const h of all(g)) h.command = h.command.replace(`"${NODE}"`, `"${TMP}/removed-node/bin/node"`);
+  fs.writeFileSync(gone, JSON.stringify(g));
+  assert.equal(status(gone).ok, false);
+  assert.equal(status(gone).badNode, EVENTS.length + 1);
+  assert.equal(install(gone).ok, true);
+});
+
+test("an older checkout with a bare node is stale but not badNode", () => {
+  const file = fresh({ hooks: { Stop: [{ hooks: [{ type: "command", command: 'node "/home/u/old/server/hook.mjs"' }] }] } });
+  const st = status(file);
+  assert.equal(st.stale, 1);
+  assert.equal(st.badNode, 0);
 });

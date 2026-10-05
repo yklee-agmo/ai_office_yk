@@ -11,6 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { nodeCommand, runnerOk } from "./hooks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const SCRIPT = path.join(ROOT, "scripts", "statusline.mjs").replaceAll("\\", "/");
@@ -49,7 +50,7 @@ function writeSettings(file, settings) {
 export function status(file = settingsFile()) {
   const sl = readJson(file, {}).statusLine;
   const prev = readJson(savedFile(), {})[file] ?? null;
-  return { file, ok: isOurs(sl) && sl.command.includes(SCRIPT), installed: isOurs(sl), previous: prev?.command ?? null };
+  return { file, ok: isOurs(sl) && sl.command.includes(SCRIPT) && runnerOk(sl.command), installed: isOurs(sl), previous: prev?.command ?? null };
 }
 
 export function install(file = settingsFile()) {
@@ -61,7 +62,7 @@ export function install(file = settingsFile()) {
   fs.mkdirSync(path.dirname(savedFile()), { recursive: true });
   fs.writeFileSync(savedFile(), JSON.stringify(saved, null, 2) + "\n");
   const prev = saved[file];
-  settings.statusLine = { type: "command", command: `node "${SCRIPT}"`, ...(prev?.padding !== undefined ? { padding: prev.padding } : {}) };
+  settings.statusLine = { type: "command", command: nodeCommand(SCRIPT), ...(prev?.padding !== undefined ? { padding: prev.padding } : {}) };
   return { backup: writeSettings(file, settings), ...status(file) };
 }
 

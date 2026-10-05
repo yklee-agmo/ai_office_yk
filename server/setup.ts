@@ -11,8 +11,10 @@ export interface HookCheck {
   account: string;
   file: string;
   ok: boolean;
-  /** entries pointing at another checkout folder */
+  /** entries pointing at another checkout folder, or run by a bare/missing node */
   stale: number;
+  /** of those, entries whose node is a bare "node" or no longer exists (node upgraded/removed) */
+  badNode: number;
 }
 
 function run(args: string[], configDir: string | undefined): Promise<string> {
@@ -27,10 +29,10 @@ function run(args: string[], configDir: string | undefined): Promise<string> {
 export async function hookStatus(accounts: Accounts): Promise<HookCheck[]> {
   return Promise.all(accounts.dirs().map(async (a) => {
     try {
-      const s = JSON.parse(await run(["status", "--json"], a.dir)) as { file: string; ok: boolean; stale: number };
-      return { account: a.name, file: s.file, ok: s.ok, stale: s.stale };
+      const s = JSON.parse(await run(["status", "--json"], a.dir)) as { file: string; ok: boolean; stale: number; badNode?: number };
+      return { account: a.name, file: s.file, ok: s.ok, stale: s.stale, badNode: s.badNode ?? 0 };
     } catch {
-      return { account: a.name, file: path.join(a.dir, "settings.json"), ok: false, stale: 0 };
+      return { account: a.name, file: path.join(a.dir, "settings.json"), ok: false, stale: 0, badNode: 0 };
     }
   }));
 }

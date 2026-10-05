@@ -6,6 +6,7 @@
 //   GET  /api/sessions/:id/events  recent hook events (detail panel timeline)
 //   POST /api/sessions             start a claude session from the web { floor, prompt, mode }   (token)
 //   POST /api/sessions/:id/message | /stop | /push                                             (token)
+//   GET  /api/sessions/:id/checkout  clock-out checklist; POST { fix?, force? } fixes and clocks out (token)
 //   GET  /*                        built web UI (web/dist) when present
 import fs from "node:fs";
 import http from "node:http";
@@ -13,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FloorView, NotionMode, ServerMessage, SessionView, SwitchMode } from "../shared/types.ts";
 import { Accounts } from "./accounts.ts";
+import { Checkout } from "./checkout.ts";
 import { Floors } from "./floors.ts";
 import type { Resolver } from "./floors.ts";
 import { gitInfo, projectKey, unpushedCount } from "./gitops.ts";
@@ -52,6 +54,7 @@ const memory = new Memory({ store, accounts, floors, index, home: OFFICE_HOME })
 memory.setSessionLookup((id) => sessions.get(id));
 const notion = new Notion({ store, floors, oneshot: { accounts, home: OFFICE_HOME } });
 memory.onSummary = (m) => notion.onSummary(m);
+const checkout = new Checkout({ runner, sessions, store, memory, notion });
 notion.onChange = (v) => broadcast({ type: "notion", notion: v });
 floors.onChange(() => broadcast({ type: "notion", notion: notion.view() })); // mapping of a new floor
 const notifier = new Notifier({ store, oneshot: { accounts, home: OFFICE_HOME } });
@@ -379,6 +382,12 @@ route("POST", "/api/sessions/:id/stop", true, (_req, res, [id]) => {
 });
 route("POST", "/api/sessions/:id/push", true, async (_req, res, [id]) => {
   json(res, 200, await runner.pushNow(decodeURIComponent(id)));
+});
+/** 퇴근하기: commit / push / Notion checklist, then the session ends in the office */
+route("GET", "/api/sessions/:id/checkout", false, async (_req, res, [id]) => json(res, 200, await checkout.check(decodeURIComponent(id))));
+route("POST", "/api/sessions/:id/checkout", true, async (req, res, [id]) => {
+  const body = JSON.parse((await readBody(req)) || "{}") as { fix?: boolean; force?: boolean };
+  json(res, 200, await checkout.run(decodeURIComponent(id), { fix: body.fix === true, force: body.force === true }));
 });
 route("GET", "/api/sessions/:id/pr", false, async (_req, res, [id]) => json(res, 200, { pr: await runner.refreshPr(decodeURIComponent(id)) }));
 route("POST", "/api/sessions/:id/pr", true, async (_req, res, [id]) => json(res, 200, { pr: await runner.openPr(decodeURIComponent(id)) }));

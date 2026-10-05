@@ -1,7 +1,7 @@
 // Session detail panel: slides in from the right (bottom sheet on narrow screens).
 import "./panel.css";
 import { LEVEL_RULES } from "../../shared/types.ts";
-import type { ApprenticeKind, PrView, SessionView } from "../../shared/types.ts";
+import type { ApprenticeKind, CheckoutItem, CheckoutResult, PrView, SessionView } from "../../shared/types.ts";
 
 export interface EventRow { event: string; tool: string | null; ts: number }
 
@@ -17,6 +17,8 @@ export interface PanelApi {
   switchAccount?(sessionId: string, account: string): Promise<void>;
   /** account choices for the picker (see accounts.ts accountOptions) */
   accountOptions?(current: string | null): { name: string; label: string; disabled: boolean }[];
+  /** 퇴근하기: no body = checklist only (GET), with a body = check, fix / force and clock out (POST) */
+  checkout?(sessionId: string, body?: { fix?: boolean; force?: boolean }): Promise<CheckoutResult>;
 }
 
 /** Fields the server may add later; read defensively. */
@@ -30,6 +32,9 @@ const GIT_CONFIRM: Record<"pr" | "merge" | "cleanup", string | null> = {
   cleanup: "작업 폴더(worktree)와 로컬 브랜치를 지울까요? 원격 브랜치와 PR은 남아요. 이 세션은 더 이어갈 수 없어요.",
 };
 const GIT_BUSY: Record<"pr" | "merge" | "cleanup", string> = { pr: "PR 만드는 중…", merge: "병합 중…", cleanup: "정리 중…" };
+
+const CHECK_LABEL: Record<CheckoutItem["key"], string> = { commit: "커밋", push: "push", notion: "노션 기록" };
+const CHECK_BUSY = "퇴근 전 확인 중… (작업 요약·노션 확인에 30~60초 걸릴 수 있어요)";
 
 const STATE_LABEL: Record<string, string> = {
   idle: "대기", thinking: "계획/대화", working: "작업 중", waiting: "확인 필요", done: "완료 후 대기",
@@ -48,6 +53,9 @@ const LEVEL_COLOR = ["", "#8ccb8a", "#8fb3e8", "#f2c14e"];
 const ACTIVE_STATES = new Set(["thinking", "working", "waiting"]);
 const EVENT_REFETCH_MS = 3000;
 const MAX_EVENTS = 30;
+
+/** 퇴근하기 progress shown in the panel */
+interface CheckoutState { busy: string | null; result: CheckoutResult | null; error: string | null }
 
 function esc(v: unknown): string {
   return String(v ?? "").replace(/[&<>"']/g, (c) =>
@@ -83,6 +91,8 @@ export class DetailPanel {
   private footMode = "";
   private stopBtn: HTMLButtonElement | null = null;
   private sending = false;
+  /** 퇴근하기 in progress for the shown session (kept across live re-renders) */
+  private out: CheckoutState | null = null;
 
   constructor(host: HTMLElement, api: PanelApi) {
     this.api = api;
@@ -116,6 +126,8 @@ export class DetailPanel {
       const t = e.target as HTMLElement;
       if (t.closest(".dp-push")) void this.doPush(t.closest(".dp-push") as HTMLButtonElement);
       if (t.closest(".dp-switch")) void this.doSwitch(t.closest(".dp-switch") as HTMLButtonElement);
+      const o = t.closest<HTMLButtonElement>(".dp-out-act");
+      if (o && !o.disabled) void this.doCheckout(o.dataset.act as "start" | "fix" | "force" | "cancel");
       const g = t.closest<HTMLButtonElement>(".dp-gitact");
       if (g) void this.doGit(g, g.dataset.act as "pr" | "merge" | "cleanup");
     });
@@ -134,6 +146,7 @@ export class DetailPanel {
       this.eventsLoaded = false;
       this.footMode = "";
       this.sending = false;
+      this.out = null;
       this.renderEvents();
     }
     this.render();
@@ -193,6 +206,7 @@ export class DetailPanel {
     parts.push(this.accountHtml(s));
 
     if (s.branch) parts.push(this.gitHtml(s));
+    if (this.api.checkout && (s.state !== "ended" || this.out)) parts.push(this.checkoutHtml(s));
 
     this.body.innerHTML = parts.join("");
     this.renderFoot(s);
@@ -437,6 +451,72 @@ export class DetailPanel {
       btn.textContent = "실패";
       btn.title = errMsg(e);
       btn.disabled = false;
+    }
+  }
+
+  // ---- 퇴근하기 ----
+
+  private checkoutHtml(s: WideSession): string {
+    const o = this.out;
+    const btn = (act: string, label: string, cls = "") =>
+      `<button class="dp-btn dp-out-act ${cls}" type="button" data-act="${act}"${o?.busy ? " disabled" : ""}>${label}</button>`;
+    let html = `<section class="dp-sec dp-out"><h3>퇴근</h3>`;
+    if (!o) {
+      const hint = s.managed === true ? "커밋·push·노션 기록을 확인하고 세션을 끝내요" : "커밋·push·노션 기록을 확인하고 오피스에서 내보내요";
+      return `${html}<div class="dp-git-row"><span class="dp-muted">${hint}</span>${btn("start", "퇴근하기")}</div></section>`;
+    }
+    const r = o.result;
+    if (r) {
+      const icon = (i: CheckoutItem) => (i.na ? "➖" : i.ok ? "✅" : "❌");
+      html += `<ul class="dp-list dp-out-list">` + r.items.map((i) =>
+        `<li><span>${icon(i)}</span><span class="dp-out-key">${CHECK_LABEL[i.key] ?? esc(i.key)}</span>` +
+        `<span class="dp-out-detail${i.ok ? " dp-muted" : ""}">${esc(i.detail)}</span></li>`).join("") + `</ul>`;
+      if (r.fixed?.length) html += `<div class="dp-muted">고친 것: ${esc(r.fixed.join(", "))}</div>`;
+    }
+    if (o.busy) html += `<div class="dp-muted">⏳ ${esc(o.busy)}</div>`;
+    if (o.error) html += `<div class="dp-err">${esc(o.error)}</div>`;
+    if (r?.clockedOut) return `${html}<div>퇴근했어요. 엘리베이터로 나가요.</div>${r.note ? `<div class="dp-muted">${esc(r.note)}</div>` : ""}</section>`;
+    if (r && !o.busy) {
+      const acts: string[] = [];
+      if (r.items.some((i) => !i.ok && i.fixable)) acts.push(btn("fix", "고쳐서 퇴근", "primary"));
+      acts.push(btn("force", "그래도 퇴근", "danger"), btn("cancel", "취소"));
+      html += `<div class="dp-git-row"><span></span><span class="dp-git-acts">${acts.join("")}</span></div>`;
+    } else if (!r && !o.busy) html += `<div class="dp-git-row"><span></span><span class="dp-git-acts">${btn("start", "다시 확인")}${btn("cancel", "취소")}</span></div>`;
+    return `${html}</section>`;
+  }
+
+  private async doCheckout(act: "start" | "fix" | "force" | "cancel"): Promise<void> {
+    const id = this.sessionId;
+    if (!id || !this.api.checkout) return;
+    if (act === "cancel") {
+      this.out = null;
+      return this.render();
+    }
+    if (act === "force" && !confirm("확인이 안 된 항목이 있어요. 그래도 퇴근할까요?\n커밋·push 안 된 작업은 작업 폴더에 그대로 남아요.")) return;
+    const prev = this.out?.result ?? null;
+    this.out = { busy: act === "fix" ? "고치는 중… (커밋·push·노션 전송)" : act === "force" ? "퇴근하는 중…" : CHECK_BUSY, result: prev, error: null };
+    this.render();
+    const set = (out: CheckoutState) => {
+      if (this.sessionId !== id) return; // the panel moved on to another farmer
+      this.out = out;
+      this.render();
+    };
+    try {
+      let posted = act !== "start";
+      let r = await this.api.checkout(id, posted ? (act === "fix" ? { fix: true } : { force: true }) : undefined);
+      if (act === "start" && r.items.every((i) => i.ok || i.na)) {
+        // everything is in order: one confirm, then leave
+        if (this.sessionId !== id) return;
+        set({ busy: null, result: r, error: null });
+        if (!confirm("커밋·push·노션 기록이 모두 확인됐어요. 퇴근할까요?")) return;
+        set({ busy: "퇴근하는 중…", result: r, error: null });
+        r = await this.api.checkout(id, {});
+        posted = true;
+      }
+      set({ busy: null, result: r, error: r.clockedOut || !posted ? null : "아직 안 된 항목이 있어요" });
+      if (r.clockedOut && r.note) alert(r.note);
+    } catch (e) {
+      set({ busy: null, result: prev, error: `퇴근 실패: ${errMsg(e)}` });
     }
   }
 }

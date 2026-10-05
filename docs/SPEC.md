@@ -275,6 +275,11 @@ office/1007-sensor-data-cleanup-gamja
 - 프로젝트의 pre-commit hook을 우회하지 않는다.
 - 커밋 메시지는 세션 요약으로 자동 작성하고, 세션 이름과 계정을 기록한다.
 
+**퇴근하기 (세션 끝내기)**
+- `GET /api/sessions/:id/checkout`은 확인 목록, `POST`(`{ fix?, force? }`)는 확인·수정 후 퇴근한다. 항목은 `{ key, ok, na?, detail, fixable }`: commit(커밋 안 된 변경), push(미push 커밋), notion(먼저 최신 작업을 요약한 뒤, 이 세션의 노션 기록이 대기·전송 중·실패로 남아 있지 않은지). 노션 미연결 층이나 기록 꺼짐은 "해당 없음".
+- 고치는 것은 웹 세션(세션 브랜치)만: 비밀정보 검사 커밋 → push → 노션 전송. 터미널 세션(사용자 작업 폴더)은 알려만 준다.
+- 퇴근 = 세션 상태 `ended`(엘리베이터로 퇴장). 웹 세션은 실행 중인 claude를 멈추고 자동 push 타이머를 지운다. 터미널 세션은 오피스에서 끌 수 없어 화면에서만 내보내고, 다음 hook이 오면 다시 나타난다. 기록은 남으므로 `claude --resume`으로 이어갈 수 있다.
+
 **GitHub 인증 — gh로 한 번만 로그인**
 - PC마다 처음 한 번 `gh auth login`을 하면, 이후로는 다시 로그인하지 않아도 계속 동작한다.
   - gh 토큰은 OS 보안 저장소(Windows 자격 증명 관리자, Ubuntu GNOME keyring, 화면 없는 서버는 `~/.config/gh/hosts.yml`)에 저장되고, gh OAuth 토큰은 사용자가 직접 철회하지 않는 한 만료되지 않는다.

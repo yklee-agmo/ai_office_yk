@@ -185,6 +185,8 @@ export interface NotionEntry {
   status: "pending" | "sending" | "sent" | "fallback" | "skipped";
   error?: string;
   createdAt: number;
+  /** session the summary came from (older entries may lack it) */
+  sessionId?: string;
 }
 export interface NotionView {
   /** ~/.ai-office/notion.json exists and is filled in */
@@ -233,4 +235,24 @@ export interface PrView {
   /** null = GitHub has not computed it yet */
   mergeable: boolean | null;
   draft: boolean;
+}
+
+/** "퇴근하기" checklist of a session (server/checkout.ts) */
+export interface CheckoutItem {
+  key: "commit" | "push" | "notion";
+  ok: boolean;
+  /** does not apply (not a git repo, floor without a Notion project ...) */
+  na?: boolean;
+  detail: string;
+  /** the office can fix it (POST /checkout with fix=true) */
+  fixable: boolean;
+}
+export interface CheckoutResult {
+  items: CheckoutItem[];
+  /** the session was clocked out (ended in the office) */
+  clockedOut: boolean;
+  /** what fix=true did */
+  fixed?: string[];
+  /** e.g. the terminal window has to be closed by the user */
+  note?: string;
 }

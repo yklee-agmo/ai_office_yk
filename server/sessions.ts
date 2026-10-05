@@ -265,15 +265,13 @@ export class Sessions {
         }
         break;
       case "SessionEnd":
+        if (s.state === "ended") break; // clocked out from the office already (end())
         if (s.managed) {
           // web-launched sessions run one `claude -p` per message: the process ending is just a finished turn
           if (s.state !== "resting") this.setState(s, "done", now);
           break;
         }
-        this.setState(s, "ended", now);
-        s.bubble = null;
-        s.apprentices = [];
-        setTimeout(() => this.remove(s!.id), ENDED_LINGER_MS).unref?.();
+        this.markEnded(s, now);
         break;
       default:
         break;
@@ -281,6 +279,30 @@ export class Sessions {
     s.updatedAt = now;
     this.refreshLevel(s, now);
     this.emit(s);
+    return s;
+  }
+
+  /** "ended": the farmer walks into the elevator, then the session leaves the office (its record stays) */
+  private markEnded(s: SessionView, now: number) {
+    this.setState(s, "ended", now);
+    s.bubble = null;
+    s.tool = null;
+    s.apprentices = [];
+    setTimeout(() => this.remove(s.id), ENDED_LINGER_MS).unref?.();
+  }
+
+  /**
+   * Clock a session out from the office ("퇴근하기"), like a SessionEnd hook. A later hook event of the
+   * same session (`claude --resume`, or a terminal that kept running) brings it back as before.
+   */
+  end(id: string, now = Date.now()): SessionView | null {
+    const s = this.map.get(id);
+    if (!s) return null;
+    if (s.state !== "ended") {
+      this.markEnded(s, now);
+      s.updatedAt = now;
+      this.emit(s);
+    }
     return s;
   }
 

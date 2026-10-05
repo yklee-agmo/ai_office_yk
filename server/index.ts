@@ -11,7 +11,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { FloorView, ServerMessage, SessionView, SwitchMode } from "../shared/types.ts";
+import type { FloorView, NotionMode, ServerMessage, SessionView, SwitchMode } from "../shared/types.ts";
 import { Accounts } from "./accounts.ts";
 import { Floors } from "./floors.ts";
 import type { Resolver } from "./floors.ts";
@@ -20,6 +20,7 @@ import { Runner } from "./runner.ts";
 import { hookStatus, installHooks } from "./setup.ts";
 import type { PermissionMode } from "./runner.ts";
 import { Memory } from "./memory.ts";
+import { Notion } from "./notion.ts";
 import { Guard } from "./security.ts";
 import { Sessions } from "./sessions.ts";
 import type { HookPayload } from "./sessions.ts";
@@ -48,6 +49,10 @@ const runner = new Runner({ floors, sessions, store, accounts, home: OFFICE_HOME
 const index = new SearchIndex(store.raw);
 const memory = new Memory({ store, accounts, floors, index, home: OFFICE_HOME });
 memory.setSessionLookup((id) => sessions.get(id));
+const notion = new Notion({ store, floors, oneshot: { accounts, home: OFFICE_HOME } });
+memory.onSummary = (m) => notion.onSummary(m);
+notion.onChange = (v) => broadcast({ type: "notion", notion: v });
+floors.onChange(() => broadcast({ type: "notion", notion: notion.view() })); // mapping of a new floor
 const clients = new Set<http.ServerResponse>();
 
 /** add the new part of a session's transcript to the search index */
@@ -263,6 +268,7 @@ route("GET", "/api/events", false, (req, res) => {
   const hello: ServerMessage = { type: "snapshot", sessions: sessions.list(), floors: floors.list() };
   res.write(`data: ${JSON.stringify(hello)}\n\n`);
   res.write(`data: ${JSON.stringify(accountsMessage())}\n\n`);
+  res.write(`data: ${JSON.stringify({ type: "notion", notion: notion.view() } satisfies ServerMessage)}\n\n`);
   clients.add(res);
   const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
   req.on("close", () => {
@@ -282,6 +288,34 @@ route("GET", "/api/search", false, async (req, res) => {
   const cwd = u.searchParams.get("cwd");
   if (!floor && cwd) floor = (await floors.resolve(cwd)).floor.key;
   json(res, 200, { results: index.search(q, { floor, limit }) });
+});
+/** Notion records: status, mode, queue, floor -> project mapping, weekly to-dos */
+route("GET", "/api/notion", false, (_req, res) => json(res, 200, notion.view()));
+route("POST", "/api/notion/check", true, async (_req, res) => json(res, 200, await notion.check()));
+route("POST", "/api/notion/mode", true, async (req, res) => {
+  const { mode } = JSON.parse(await readBody(req)) as { mode?: NotionMode };
+  if (mode !== "confirm" && mode !== "auto" && mode !== "off") return json(res, 400, { error: "mode: confirm | auto | off" });
+  notion.setMode(mode);
+  json(res, 200, notion.view());
+});
+route("POST", "/api/notion/map", true, async (req, res) => {
+  const { floor, no } = JSON.parse(await readBody(req)) as { floor?: string; no?: number | null };
+  if (!floor || !floors.get(floor)) return json(res, 400, { error: "unknown floor" });
+  notion.setMapping(floor, typeof no === "number" ? no : null);
+  json(res, 200, notion.view());
+});
+route("POST", "/api/notion/send", true, async (req, res) => {
+  const { ids } = JSON.parse((await readBody(req)) || "{}") as { ids?: string[] };
+  json(res, 200, await notion.send(ids));
+});
+route("POST", "/api/notion/skip", true, async (req, res) => {
+  const { id } = JSON.parse(await readBody(req)) as { id?: string };
+  if (id) notion.skip(id);
+  json(res, 200, notion.view());
+});
+route("GET", "/api/notion/weekly", false, async (req, res) => {
+  const u = new URL(req.url ?? "/", "http://x");
+  json(res, 200, await notion.weekly(u.searchParams.get("floor") ?? "", u.searchParams.get("refresh") === "1"));
 });
 route("GET", "/api/token", false, (_req, res) => json(res, 200, { token: guard.token }));
 route("POST", "/api/sessions", true, async (req, res) => {
@@ -371,4 +405,4 @@ server.listen(PORT, HOST, () => {
   });
 });
 
-export { accounts, floors, guard, index, json, memory, readBody, runner, sessions, store };
+export { accounts, floors, guard, index, json, memory, notion, readBody, runner, sessions, store };

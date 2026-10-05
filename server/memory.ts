@@ -2,13 +2,13 @@
 // summarized by a cheap model. Summaries go to SQLite (per PC), to <project>/.office/history/*.jsonl
 // (travels with the project repo) and are rendered into <project>/.office/memory.md, which the
 // SessionStart hook (server/memory-hook.mjs) puts into every new session's context.
-import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { MemorySummary, SessionView } from "../shared/types.ts";
 import type { Accounts } from "./accounts.ts";
 import type { Floors } from "./floors.ts";
+import { runClaude } from "./oneshot.ts";
 import type { Store } from "./store.ts";
 import { readTranscript, toDigest } from "./transcripts.ts";
 import type { SearchIndex } from "./transcripts.ts";
@@ -98,7 +98,7 @@ export class Memory {
   private accounts: Accounts;
   private floors: Floors;
   private index: SearchIndex | null;
-  private claude: string[];
+  private claude: string[] | undefined;
   private home: string;
   private timers = new Map<string, NodeJS.Timeout>();
   private running = new Set<string>();
@@ -111,7 +111,7 @@ export class Memory {
     this.floors = deps.floors;
     this.index = deps.index ?? null;
     this.home = deps.home;
-    this.claude = deps.claude ?? [process.env.AI_OFFICE_CLAUDE ?? "claude"];
+    this.claude = deps.claude;
   }
 
   /** Summarize after the session has been quiet for a while (a new prompt postpones it). */
@@ -172,32 +172,9 @@ export class Memory {
   }
 
   /** cheap one-shot model call; the transcript digest goes in on stdin */
-  private ask(digest: string): Promise<string | null> {
-    const account = this.accounts.pickAvailable();
-    if (!account) return Promise.resolve(null);
-    const env: NodeJS.ProcessEnv = { ...process.env, AI_OFFICE_INTERNAL: "1" };
-    const dir = this.accounts.configDir(account);
-    if (dir) env.CLAUDE_CONFIG_DIR = dir;
-    else delete env.CLAUDE_CONFIG_DIR;
-    const [cmd, ...pre] = this.claude;
-    return new Promise((resolve) => {
-      const child = spawn(cmd, [...pre, "-p", "--model", MODEL, "--output-format", "json", "--max-turns", "1", INSTRUCTION], {
-        cwd: this.home, env, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
-      });
-      let out = "";
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data", (c: string) => (out += c));
-      child.on("error", () => resolve(null));
-      child.on("close", () => {
-        try {
-          const j = JSON.parse(out) as { result?: string; is_error?: boolean };
-          resolve(j.is_error ? null : (j.result ?? null));
-        } catch {
-          resolve(out || null);
-        }
-      });
-      child.stdin.end(digest);
-    });
+  private async ask(digest: string): Promise<string | null> {
+    const r = await runClaude({ accounts: this.accounts, home: this.home, claude: this.claude }, { prompt: INSTRUCTION, stdin: digest, model: MODEL });
+    return r.ok ? r.text : null;
   }
 
   private appendHistory(root: string, m: MemorySummary) {

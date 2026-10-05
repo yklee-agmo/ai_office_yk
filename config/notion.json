@@ -1,0 +1,28 @@
+{
+  "_comment": "work_manager의 work_on.md 사본. 실제와 다르면 여기서 고치지 말고 원본(work_on.md)을 먼저 확인할 것. match = 이 프로젝트로 볼 폴더 이름(층의 저장소 폴더명)",
+  "pages": {
+    "owner": "3d54a2561dae803f8b34cb766285b30d",
+    "weekly": "3d54a2561dae80b1b966ce232de4fbdf",
+    "daily": "3d54a2561dae80958657ecab28fe6f33"
+  },
+  "projects": [
+    { "no": 1, "name": "과수 환경 내 레이더를 이용한 이동 및 고정 물체 검출", "short": "레이더",
+      "pageId": "3ea4a2561dae815da6c6fc142b0a74ea", "location": "로컬 /home/yklee/agmo/radar_base_obstacle_detection/20260902",
+      "match": ["radar_base_obstacle_detection", "20260902"] },
+    { "no": 2, "name": "과수 환경 내 깊이 추정 학습 모델 개발", "short": "깊이추정",
+      "pageId": "3d64a2561dae80819186f33f67ee8c3a", "location": "학교 서버 192.168.1.9:/home/oem/yklee/depth_estimation",
+      "match": ["depth_estimation"] },
+    { "no": 3, "name": "과수 환경 내 2차원 영역 분할 및 Out-of-Distribution 모델 개발", "short": "영역분할-OOD",
+      "pageId": "3d64a2561dae801292dfe8fc39266290", "location": "학교 서버 192.168.1.9:/home/oem/yklee/seg_ood_agmo",
+      "match": ["seg_ood_agmo"] },
+    { "no": 4, "name": "개발된 추정 학습 모델 + 영역 분할 모델 + OOD 모델 기반 3차원 시각화 툴 개발 및 시각화 영상 생성", "short": "3차원시각화",
+      "pageId": "3d64a2561dae807bbc3bfa9cd278ad90", "location": "로컬 /home/yklee/agmo/3d_total_vis",
+      "match": ["3d_total_vis"] },
+    { "no": 5, "name": "AI Lifecycle 계획", "short": "AI-Lifecycle",
+      "pageId": "3d64a2561dae80b18bf3d0db8e8cbebf", "location": "로컬 /home/yklee/agmo/2.AI_Lifecycle/1.개발내용",
+      "match": ["2.AI_Lifecycle", "1.개발내용"] },
+    { "no": 6, "name": "ISMAB 발표 자료 준비", "short": "ISMAB2026",
+      "pageId": "3dd4a2561dae807898c0c16309e55878", "location": "전용 저장소 없음 (work_manager에서 관리)",
+      "match": [] }
+  ]
+}

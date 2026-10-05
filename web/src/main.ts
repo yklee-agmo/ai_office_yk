@@ -4,6 +4,7 @@ import { AccountsPanel, accountOptions } from "./accounts.ts";
 import { loadArt } from "./assets.ts";
 import { FloorBar } from "./floorbar.ts";
 import { LaunchDialog } from "./launch.ts";
+import { NotionCard } from "./notion.ts";
 import { SearchBox } from "./search.ts";
 import { Office } from "./office.ts";
 import { DetailPanel } from "./panel.ts";
@@ -64,6 +65,7 @@ async function main() {
   office.onSelect = (s) => panel.show(s);
 
   new SearchBox($("search"), () => office.currentFloor);
+  const notionCard = new NotionCard($("notion"), api, () => office.currentFloor);
   const bar = new FloorBar(document.body);
   const launch = new LaunchDialog(document.body);
   bar.onNew = (f) => launch.open(f);
@@ -140,7 +142,8 @@ async function main() {
     } else if (msg.type === "accounts") {
       accountList = msg.accounts;
       accountsPanel.update(msg.mode, msg.accounts);
-    } else if (msg.type === "session") onSession(msg.session);
+    } else if (msg.type === "notion") notionCard.update(msg.notion);
+    else if (msg.type === "session") onSession(msg.session);
     else if (msg.type === "removed") {
       office.remove(msg.id);
       if (panel.sessionId === msg.id) panel.hide();

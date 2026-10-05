@@ -132,7 +132,8 @@ export type ServerMessage =
   | { type: "floors"; floors: FloorView[] }
   | { type: "accounts"; mode: SwitchMode; accounts: AccountView[] }
   | { type: "session"; session: SessionView }
-  | { type: "removed"; id: string };
+  | { type: "removed"; id: string }
+  | { type: "notion"; notion: NotionView };
 
 export const ZONE_OF_STATE: Record<SessionState, Zone> = {
   idle: "outdoor",
@@ -154,4 +155,39 @@ export function levelOf(activeMs: number, toolCalls: number): 1 | 2 | 3 {
   if (activeMs >= LEVEL_RULES.lv3.activeMs || toolCalls >= LEVEL_RULES.lv3.toolCalls) return 3;
   if (activeMs >= LEVEL_RULES.lv2.activeMs || toolCalls >= LEVEL_RULES.lv2.toolCalls) return 2;
   return 1;
+}
+
+/** Notion records (docs/SPEC.md 4.7) */
+export type NotionMode = "confirm" | "auto" | "off";
+export interface NotionProject {
+  no: number;
+  name: string;
+  short: string;
+  pageId: string;
+  location: string;
+  match: string[];
+}
+export interface NotionEntry {
+  id: string;
+  floor: string;
+  projectNo: number;
+  short: string;
+  date: string; // YYYY-MM-DD (daily log page title)
+  time: string; // HH:MM
+  title: string;
+  markdown: string;
+  status: "pending" | "sending" | "sent" | "fallback" | "skipped";
+  error?: string;
+  createdAt: number;
+}
+export interface NotionView {
+  mode: NotionMode;
+  /** null = not checked yet */
+  connected: boolean | null;
+  checkedAt: number | null;
+  error?: string;
+  projects: { no: number; short: string; name: string }[];
+  /** floor key -> project number (null = not a Notion project) */
+  mapping: Record<string, number | null>;
+  queue: NotionEntry[];
 }

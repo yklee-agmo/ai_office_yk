@@ -49,6 +49,21 @@
     .srch-text mark { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1px; }
     .srch-empty { font-size: 12px; color: var(--muted); padding: 6px; }
 
+    /* notion card */
+    .ntn-pop { width: min(520px, calc(100vw - 24px)); }
+    .ntn-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+    .ntn-row select { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: #fff; color: var(--ink); }
+    .ntn-label { font-size: 12px; font-weight: 700; color: var(--ink); }
+    .ntn-state { font-size: 12px; color: var(--muted); flex: 1; min-width: 0; }
+    .ntn-state.ok { color: #3f7a3c; } .ntn-state.bad { color: #b4533c; }
+    .ntn-hint { font-size: 11px; color: var(--muted); line-height: 1.5; margin: 2px 0 6px; }
+    .ntn-mini { font: inherit; font-size: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
+    .ntn-mini.primary { background: #e6f4e2; border-color: #b9dcb2; color: #2f6a2c; }
+    .ntn-mini:disabled { opacity: .5; cursor: default; }
+    .ntn-md { font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
+    .ntn-weekly { max-height: 40vh; overflow: auto; background: #fffaf0; border: 1px solid #efe6d8; border-radius: 8px; padding: 8px; }
+    .ntn-entry.sent, .ntn-entry.skipped { opacity: .55; }
+
     /* setup banner (hook missing on this PC) */
     #setup { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; max-width: min(640px, calc(100vw - 32px));
       background: #fff6e0; border: 1px solid #f2c14e; border-radius: 12px; padding: 10px 14px; font-size: 13px;
@@ -115,6 +130,7 @@
     <div class="card" id="count">세션 0</div>
     <div class="card" id="accounts"></div>
     <div class="card" id="search"></div>
+    <div class="card" id="notion"></div>
   </header>
   <div id="setup" hidden>
     <b>⚠ 이 PC에는 AI Office hook이 설치되지 않았어요.</b>

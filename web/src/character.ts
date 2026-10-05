@@ -3,8 +3,8 @@ import { AnimatedSprite, Container, Graphics, Sprite, Text } from "pixi.js";
 import type { Apprentice, SessionView } from "../../shared/types.ts";
 import { anim, apprenticeSheet, farmerSheet, icon } from "./assets.ts";
 import type { Dir } from "./assets.ts";
-import { dirOf, ELEVATOR, pathBetween, WANDER_POINTS } from "./layout.ts";
-import type { Grid, Pt, Slot } from "./layout.ts";
+import { dirOf } from "./layout.ts";
+import type { Layout, Pt, Slot } from "./layout.ts";
 
 const SPEED: Record<string, number> = {
   idle: 0.06, walk: 0.15, sit: 0.06, jump: 0.16, supervise: 0.05, water: 0.16, pickaxe: 0.16, drive: 0.12,
@@ -63,12 +63,12 @@ class ApprenticeSprite {
   private path: Pt[] = [];
   private pathGoal: Pt | null = null;
 
-  update(dt: number, grid: Grid, home: Pt) {
+  update(dt: number, grid: Layout, home: Pt) {
     if (this.root.scale.x < 1 && !this.gone) this.root.scale.set(Math.min(1, this.root.scale.x + dt * 3));
     const goal = this.delivering ? home : this.target;
     if (!this.pathGoal || Math.hypot(goal.x - this.pathGoal.x, goal.y - this.pathGoal.y) > 0.3) {
       this.pathGoal = { ...goal };
-      this.path = pathBetween(this.pos, goal);
+      this.path = grid.pathBetween(this.pos, goal);
     }
     const next = this.path[0];
     if (next) {
@@ -128,16 +128,16 @@ export class Farmer {
   private apprentices = new Map<string, ApprenticeSprite>();
 
   s: SessionView;
-  private grid: Grid;
+  private grid: Layout;
   private layer: Container;
   /** name tag, bubble and icons: drawn above everything, follows the farmer */
   private hud = new Container();
 
-  constructor(s: SessionView, grid: Grid, layer: Container, overlay: Container, fresh: boolean) {
+  constructor(s: SessionView, grid: Layout, layer: Container, overlay: Container, fresh: boolean) {
     this.s = s;
     this.grid = grid;
     this.layer = layer;
-    this.pos = { ...ELEVATOR };
+    this.pos = { ...this.grid.elevator };
     this.teleport = !fresh;
     this.seenLevelUp = s.levelUpAt;
     this.root.alpha = fresh ? 0 : 1;
@@ -205,7 +205,7 @@ export class Farmer {
     this.syncApprentices();
     if (s.state === "ended" && !this.leaving) {
       this.leaving = true;
-      this.goTo({ ...ELEVATOR });
+      this.goTo({ ...this.grid.elevator });
     }
   }
 
@@ -225,7 +225,7 @@ export class Farmer {
   }
 
   private goTo(target: Pt) {
-    this.path = pathBetween(this.pos, target);
+    this.path = this.grid.pathBetween(this.pos, target);
   }
 
   private apprenticePoints: Pt[] = [];
@@ -308,7 +308,7 @@ export class Farmer {
     } else if (act === "wander") {
       if (now > this.wanderUntil) {
         this.wanderUntil = now + 4000 + Math.random() * 5000;
-        const p = WANDER_POINTS[Math.floor(Math.random() * WANDER_POINTS.length)];
+        const p = this.grid.wanderPoints[Math.floor(Math.random() * this.grid.wanderPoints.length)];
         this.path = [p];
       }
       this.body.set(farmerSheet(level, "idle"), "idle", this.dir);

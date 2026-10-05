@@ -21,6 +21,8 @@ PALETTE = {
     "leaf": "#8CC97F", "leaf_dark": "#6FAF6A", "trunk": "#A8805F", "stone": "#D8D2C8",
     "rug": "#F3C6A5", "lavender": "#C9B6E4", "floor_warm": "#EAD8C3", "screen": "#4A5568",
     "carrot": "#F4A261", "tomato": "#EF8A80",
+    "field": "#E2CB9F", "field_dark": "#C9AE80", "park": "#93CF86", "park_dark": "#76B86C",
+    "pond": "#8CCDE6", "lily": "#7FC27A",
 }
 
 

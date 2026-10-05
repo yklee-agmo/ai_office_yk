@@ -4,14 +4,14 @@ import type { Application } from "pixi.js";
 import type { SessionView, Zone } from "../../shared/types.ts";
 import type { LoadedArt } from "./assets.ts";
 import { Farmer } from "./character.ts";
-import { APPRENTICE_POINTS, buildSlots, Grid, SUPERVISE_POINTS } from "./layout.ts";
+import { Layout } from "./layout.ts";
 import type { Pt, Slot } from "./layout.ts";
 
 export class Office {
   readonly world = new Container();
   private layer = new Container();
   private overlay = new Container();
-  private grid: Grid;
+  private grid: Layout;
   private slots: Slot[];
   private farmers = new Map<string, Farmer>();
   private sessions = new Map<string, SessionView>();
@@ -23,8 +23,8 @@ export class Office {
   constructor(app: Application, art: LoadedArt, tip: HTMLElement) {
     this.app = app;
     this.tip = tip;
-    this.grid = new Grid(art.floor);
-    this.slots = buildSlots(art.floor);
+    this.grid = new Layout(art.floor);
+    this.slots = this.grid.slots;
     const labels = new Container();
     this.world.addChild(new Sprite(art.base), labels, this.layer, this.overlay);
     this.overlay.sortableChildren = true;
@@ -91,18 +91,18 @@ export class Office {
       const s = f.s;
       const zone: Zone = s.zone;
       // working with apprentices -> supervise from the edge of the farm
-      if (s.state === "working" && s.apprentices.length > 0 && superviseCursor < SUPERVISE_POINTS.length) {
-        const sp = SUPERVISE_POINTS[superviseCursor++];
+      if (s.state === "working" && s.apprentices.length > 0 && superviseCursor < this.grid.supervisePoints.length) {
+        const sp = this.grid.supervisePoints[superviseCursor++];
         supervised.add(s.id);
         const pts: Pt[] = [];
         for (let i = 0; i < Math.min(5, s.apprentices.length); i++) {
-          pts.push(APPRENTICE_POINTS[apprenticeCursor++ % APPRENTICE_POINTS.length]);
+          pts.push(this.grid.apprenticePoints[apprenticeCursor++ % this.grid.apprenticePoints.length]);
         }
         f.setApprenticePoints(pts);
         f.assign(null, sp);
         continue;
       }
-      f.setApprenticePoints(APPRENTICE_POINTS.slice(apprenticeCursor, apprenticeCursor + 5));
+      f.setApprenticePoints(this.grid.apprenticePoints.slice(apprenticeCursor, apprenticeCursor + 5));
       const keep = f.slot && f.slot.zone === zone && !taken.has(f.slot.id) ? f.slot : null;
       const inZone = this.slots.filter((x) => x.zone === zone && !taken.has(x.id));
       const choice = keep && keep.levels.includes(s.level)

@@ -4,14 +4,16 @@
 > 아래 "직접 메모"만 손으로 고치세요. 나머지는 다시 생성됩니다.
 
 ## 남은 일
+- web/src/todos.ts, todos.css는 다른 세션에서 진행 중으로 보임
 - hook 경로를 현재 프로젝트 디렉토리(ai_office_yk/server/)로 재설정
 - hook.mjs와 memory-hook.mjs 파일 경로를 현재 worktree 경로로 업데이트
 - feat/elevator-doors 브랜치를 main에 merge하고 실행 중인 서버에 배포
 - 브라우저에서 캐릭터 생성→퇴장 end-to-end 확인
 - Ubuntu PC의 노션 연동 테스트
-- 실제 터미널에서 claude --resume 동작 확인 및 검증
 
 ## 결정사항
+- 10-05 당근: feat 커밋의 할 일 배지·경로 개선 기능은 다른 세션 작업으로 판단, 함께 push함
+- 10-05 당근: web/src/todos.ts, todos.css 진행 중 파일은 커밋에서 제외
 - 10-05 보리: 엘리베이터 문은 Blender 재렌더 없이 화면에서 직접 그리기로 결정 (시점 투영값으로 위치 계산)
 - 10-05 보리: 입장/퇴장 시 양쪽 문짝이 열리고 닫히는 애니메이션으로 시각화
 - 10-05 당근: SessionStart 신호 source별로 캐릭터 생성 분기: startup은 임시 세션용으로 생성 안 함, 실제 상호작용 시에만 생성
@@ -25,10 +27,10 @@
 - 10-05 보리: CLI 통합 명령 scripts/office.mjs로 start/stop/restart 제공
 - 10-05 보리: 이메일 알림은 Gmail 커넥터 우선, 실패시 SMTP로 전환
 - 10-05 보리: PR은 squash 병합 기본 (저장소가 막으면 merge/rebase 사용)
-- 10-05 보리: 알림 2분 묶음, 같은 문제 6시간 재전송 금지로 폭증 방지
-- 10-05 보리: Hook 12개 이벤트 + 메모리 주입 hook 1개로 구성
 
 ## 주의점
+- .office 디렉토리에 작업 요약만 기록됨, 비밀정보 없음
+- github.com/yklee-agmo/ai_office_yk 저장소 사용 중
 - elevator는 npm run setup을 실행했던 예전 git worktree(작업용 복사본)
 - worktree 경로가 다르면 서버가 경고 배너를 표시하고 hook이 'stale' 상태가 됨
 - hook.mjs 위치: worktrees/ai_office_yk--office-1005-task-kongi/scripts/hooks.mjs
@@ -37,10 +39,9 @@
 - 테스트 서버(4900)와 실행 서버(4848) 분리 운영 중
 - 시점별로 문 표시(기본/우회전) vs 미표시(벽제거/탑뷰) 로직 구현됨
 - claude --resume은 히스토리 선택 화면 전에 임시 세션을 먼저 생성함
-- SessionStart 신호의 source 필드(startup/resume)로 캐릭터 생성 시점 판단
-- 히스토리 선택, 질문 입력 등 실제 사용자 상호작용 시에만 캐릭터 생성되도록 변경
 
 ## 최근 작업
+- 10-05 당근 — **ai_office_yk 버그 수정 및 기능 추가 완료**: resume 시 캐릭터 두 명 생기던 버그 수정 (7ec3ed4 fix 커밋) / 3개 커밋(fix, feat, chore)을 origin/main에 push 완료 / 비밀정보 검사 완료: API 키·토큰·비밀번호 패턴 스캔, 실제 값 없음 확인 / 테스트 95개 모두 통과
 - 10-05 당근 — **AI Office hook이 elevator 워크트리를 가리키는 문제**: ~/.claude/settings.json의 13개 hook이 모두 ~/.../elevator/server/ 경로를 가리키고 있음을 확인 / hooks:status 결과에서 '0/12 events, 13 stale' 상태 파악
 - 10-05 보리 — **엘리베이터 문 애니메이션 구현, main 병합 대기**: 퇴근하기 기능 완료: 커밋/push/노션 검사 → [고쳐서퇴근]/[그래도퇴근] 선택 (테스트 92개 통과, main 반영) / 엘리베이터 문 애니메이션 구현 완료: 입장(문 열림→농부 나옴→문 닫힘), 퇴장(농부→엘리베이터→들어감→문 닫힘) / 테스트 서버에서 프레임별 영상 촬영으로 동작 시각적 확인 완료
 - 10-05 당근 — **resume 시 캐릭터 중복 생성 버그 수정**: server/sessions.ts createsFarmer 함수 로직 수정 완료 / 전체 테스트 93개 통과 / 개발 서버 재시작하여 변경사항 적용
@@ -48,7 +49,6 @@
 - 10-05 보리 — **신규 사용자용 CLI 정리 및 배포 준비 완료**: 서비스 스크립트에 start/stop/restart 커맨드 추가 / 통합 CLI 명령 scripts/office.mjs 작성 및 동작 확인 / 개인 설정 파일을 ~/.ai-office/notion.json, notify.json으로 분리 / README.md 신규 사용자용으로 재작성 (준비물→설치→사용법→명령→문제해결) / 커밋(483333c) 및 push 완료, 테스트 85개 전부 통과
 - 10-05 보리 — **이메일 알림·PR 기능·hook 설치 완료**: 이메일 알림 기능 완성 및 테스트 메일 발송 성공 (yklee@agmo.farm) / PR 만들기·병합·worktree 정리 기능 구현 (6691efc, 테스트 84개 통과) / Hook 재설치 가능 상태 확인 및 기억 주입 hook 작동 검증
 - 10-05 보리 — **노션 자동 기록 기능 개발 완료**: P3 장기 기억 기능 완료 (c2d6565), 테스트 70개 통과, hook 재설치 필요 / context7, Drive, Gmail 연동 확인 / 노션 기록 모듈 개발 완료 (91a5930), 테스트 76개 모두 통과 / 노션 읽기와 주간보고 조회 시험 완료 (13초 이내)
-- 10-05 보리 — **AI Office: 농장 테마 개인 활동 추적 (P1-P3 구현)**: P1: 다중 층, 상세 패널, 새 작업 시작 기능 완성 / P2: Max 구독 추적, 계정 관리(add/login/list/remove), 한도 감지, UI 카드 추가 / P3: 장기 기억 기능 완성 (세션 요약, FTS5 색인 검색, memory.md 자동 주입) - 총 70개 테스트 통과 / npm run setup 한 줄 설치, 서버 자동 시작, 이벤트 보관 및 재생 로직 모두 구현
 
 ## 직접 메모
 ' 섹션만 유지)

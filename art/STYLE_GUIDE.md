@@ -98,13 +98,49 @@ Blender 재질 이름은 `P_<키>`. 새 색이 필요하면 이 표와 재질을
 | walk (걷기) | 101–124 | 6 | 10 fps |
 | sit (앉기) | 201–248 | 4 | 6 fps |
 | jump (점프, 만세) | 301–324 | 8 | 16 fps |
-| 구역별 작업 동작 (A2) | 401~ (동작마다 100 단위) | 6–8 | 8–10 fps |
+| 구역별 작업 동작 (A2) | 401~ (동작마다 100 단위) | 4–8 | 아래 표 |
 
 - **sit**: 좌판 높이 **0.24m** 기준 (의자·소파·벤치 가구는 이 높이로 만든다). 무릎을 굽혀 장화가 아래로 내려온 자세로 숨쉬기 반복. 사무공간 책상, 휴게실 소파, 야외 벤치에서 쓴다.
 - **jump**: 웅크리기 → 도약 → 만세(팔을 옆으로 올림) → 착지. 레벨업 승급 연출, 작업 완료(push 성공) 때 쓴다. 최고 높이 0.24m.
 
 - 캐릭터는 뼈대(armature) 대신 **부위별 오브젝트 계층**(몸통·머리·팔·다리)으로 움직인다. 가볍고 수정이 쉽다.
-  - 피벗: 다리 = 엉덩이, 팔 = 어깨, 머리 = 목.
+  - 피벗: 다리 = 엉덩이, 팔 = 어깨, 팔뚝 = 팔꿈치, 머리 = 목.
+
+### 6.1 숙련도 × 구역 동작 (A2)
+
+빌드: `art/scripts/build_farmer_actions.py` (build_farmer → build_props 다음에 실행)
+
+| | 🌱 농장 | 🏢 사무공간 | ☕ 휴게실 | 🌳 야외 |
+|---|---|---|---|---|
+| **Lv1** | `water` 401 물뿌리개 물주기 (물방울) | `memo` 701 서서 메모장에 쓰기 | `coffee` 1001 종이컵 커피 홀짝 | `walk` 산책 |
+| **Lv2** | `pickaxe` 501 곡괭이 내리치기 | `type` 801 노트북 타이핑 | `sofa_mug` 1101 소파에서 머그컵 | `bench_rest` 1301 벤치에서 기대기 + 옆에 곡괭이 |
+| **Lv3** | `drive` 601 트랙터 운전 (바퀴 회전, 배기 연기) | `type_pro` 901 듀얼모니터 번갈아 보며 타이핑 | `massage` 1201 안마의자에 기대 진동 | `shade_rest` 1401 그늘 잔디에 앉아 휴식 (트랙터는 주차 스프라이트) |
+
+권장 재생 속도(PixiJS `animationSpeed`, 60fps 기준): water·pickaxe·jump 0.16, drive·memo 0.12, type·massage 0.25, type_pro 0.1, coffee·sofa_mug 0.06, bench_rest·shade_rest 0.05.
+
+**레벨별 외형** — 같은 모델에 렌더 설정만 바꿔 적용
+
+| | 모자띠·사원증 | 새싹 |
+|---|---|---|
+| Lv1 | 초록 `lv1_green` | 두 잎 새싹 (`Farmer_Sprout`) |
+| Lv2 | 파랑 `lv2_blue` | 더 큰 세 잎 (`Farmer_Sprout2`) |
+| Lv3 | 금색 `lv3_gold` | 꽃 핀 새싹 (`Farmer_Sprout3`) |
+
+**손 소품** — 손(`Farmer_HandR/L`)의 자식, 기본 숨김이고 해당 동작에서만 보인다 (`sprites.config.json`의 `hide`/`show`)
+- `Farmer_HandCan`+`Farmer_WaterDrops`, `Farmer_HandPickaxe`, `Farmer_BenchPickaxe`, `Farmer_Pad`+`Farmer_Pencil`, `Farmer_Cup`, `Farmer_Mug`
+
+**스프라이트 시트**
+
+| 시트 | 프레임 | 기준점 | 내용 |
+|---|---|---|---|
+| `farmer_lv1` | 128×160 | (64,144) | 공통 4 + water·memo·coffee |
+| `farmer_lv2` | 128×160 | (64,144) | 공통 4 + type·sofa_mug |
+| `farmer_lv2_tools` | 192×208 | (96,160) | pickaxe·bench_rest (곡괭이가 커서 넓은 프레임) |
+| `farmer_lv3` | 128×160 | (64,144) | 공통 4 + type_pro·massage·shade_rest |
+| `farmer_lv3_drive` | 256×224 | (128,170) | 트랙터에 탄 캐릭터 (트랙터 좌석에 임시 부모 연결) |
+
+- 공통 4 = idle·walk·sit·jump. 시트 폭은 최대 2048px, 동작 묶음 단위로 줄바꿈한다.
+- 레벨업 연출의 반짝임·"Lv UP" 말풍선은 앱(PixiJS)에서 그리고, 캐릭터는 `jump`를 재생한다.
 
 ## 7. 층(Floor) 구성 — A1
 

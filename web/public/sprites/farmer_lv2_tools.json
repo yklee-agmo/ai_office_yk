@@ -1,0 +1,1135 @@
+{
+ "frames": {
+  "farmer_lv2_tools_pickaxe_sw_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_sw_1": {
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_sw_2": {
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_sw_3": {
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_sw_4": {
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_sw_5": {
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_sw_6": {
+   "frame": {
+    "x": 1152,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_sw_7": {
+   "frame": {
+    "x": 1344,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_se_0": {
+   "frame": {
+    "x": 0,
+    "y": 208,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_se_1": {
+   "frame": {
+    "x": 192,
+    "y": 208,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_se_2": {
+   "frame": {
+    "x": 384,
+    "y": 208,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_se_3": {
+   "frame": {
+    "x": 576,
+    "y": 208,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_se_4": {
+   "frame": {
+    "x": 768,
+    "y": 208,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_se_5": {
+   "frame": {
+    "x": 960,
+    "y": 208,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_se_6": {
+   "frame": {
+    "x": 1152,
+    "y": 208,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_se_7": {
+   "frame": {
+    "x": 1344,
+    "y": 208,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_ne_0": {
+   "frame": {
+    "x": 0,
+    "y": 416,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_ne_1": {
+   "frame": {
+    "x": 192,
+    "y": 416,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_ne_2": {
+   "frame": {
+    "x": 384,
+    "y": 416,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_ne_3": {
+   "frame": {
+    "x": 576,
+    "y": 416,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_ne_4": {
+   "frame": {
+    "x": 768,
+    "y": 416,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_ne_5": {
+   "frame": {
+    "x": 960,
+    "y": 416,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_ne_6": {
+   "frame": {
+    "x": 1152,
+    "y": 416,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_ne_7": {
+   "frame": {
+    "x": 1344,
+    "y": 416,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_nw_0": {
+   "frame": {
+    "x": 0,
+    "y": 624,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_nw_1": {
+   "frame": {
+    "x": 192,
+    "y": 624,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_nw_2": {
+   "frame": {
+    "x": 384,
+    "y": 624,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_nw_3": {
+   "frame": {
+    "x": 576,
+    "y": 624,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_nw_4": {
+   "frame": {
+    "x": 768,
+    "y": 624,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_nw_5": {
+   "frame": {
+    "x": 960,
+    "y": 624,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_nw_6": {
+   "frame": {
+    "x": 1152,
+    "y": 624,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_pickaxe_nw_7": {
+   "frame": {
+    "x": 1344,
+    "y": 624,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_sw_0": {
+   "frame": {
+    "x": 0,
+    "y": 832,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_sw_1": {
+   "frame": {
+    "x": 192,
+    "y": 832,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_sw_2": {
+   "frame": {
+    "x": 384,
+    "y": 832,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_sw_3": {
+   "frame": {
+    "x": 576,
+    "y": 832,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_se_0": {
+   "frame": {
+    "x": 768,
+    "y": 832,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_se_1": {
+   "frame": {
+    "x": 960,
+    "y": 832,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_se_2": {
+   "frame": {
+    "x": 1152,
+    "y": 832,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_se_3": {
+   "frame": {
+    "x": 1344,
+    "y": 832,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_ne_0": {
+   "frame": {
+    "x": 0,
+    "y": 1040,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_ne_1": {
+   "frame": {
+    "x": 192,
+    "y": 1040,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_ne_2": {
+   "frame": {
+    "x": 384,
+    "y": 1040,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_ne_3": {
+   "frame": {
+    "x": 576,
+    "y": 1040,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_nw_0": {
+   "frame": {
+    "x": 768,
+    "y": 1040,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_nw_1": {
+   "frame": {
+    "x": 960,
+    "y": 1040,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_nw_2": {
+   "frame": {
+    "x": 1152,
+    "y": 1040,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  },
+  "farmer_lv2_tools_bench_rest_nw_3": {
+   "frame": {
+    "x": 1344,
+    "y": 1040,
+    "w": 192,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 208
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7692307692307693
+   }
+  }
+ },
+ "animations": {
+  "farmer_lv2_tools_pickaxe_sw": [
+   "farmer_lv2_tools_pickaxe_sw_0",
+   "farmer_lv2_tools_pickaxe_sw_1",
+   "farmer_lv2_tools_pickaxe_sw_2",
+   "farmer_lv2_tools_pickaxe_sw_3",
+   "farmer_lv2_tools_pickaxe_sw_4",
+   "farmer_lv2_tools_pickaxe_sw_5",
+   "farmer_lv2_tools_pickaxe_sw_6",
+   "farmer_lv2_tools_pickaxe_sw_7"
+  ],
+  "farmer_lv2_tools_pickaxe_se": [
+   "farmer_lv2_tools_pickaxe_se_0",
+   "farmer_lv2_tools_pickaxe_se_1",
+   "farmer_lv2_tools_pickaxe_se_2",
+   "farmer_lv2_tools_pickaxe_se_3",
+   "farmer_lv2_tools_pickaxe_se_4",
+   "farmer_lv2_tools_pickaxe_se_5",
+   "farmer_lv2_tools_pickaxe_se_6",
+   "farmer_lv2_tools_pickaxe_se_7"
+  ],
+  "farmer_lv2_tools_pickaxe_ne": [
+   "farmer_lv2_tools_pickaxe_ne_0",
+   "farmer_lv2_tools_pickaxe_ne_1",
+   "farmer_lv2_tools_pickaxe_ne_2",
+   "farmer_lv2_tools_pickaxe_ne_3",
+   "farmer_lv2_tools_pickaxe_ne_4",
+   "farmer_lv2_tools_pickaxe_ne_5",
+   "farmer_lv2_tools_pickaxe_ne_6",
+   "farmer_lv2_tools_pickaxe_ne_7"
+  ],
+  "farmer_lv2_tools_pickaxe_nw": [
+   "farmer_lv2_tools_pickaxe_nw_0",
+   "farmer_lv2_tools_pickaxe_nw_1",
+   "farmer_lv2_tools_pickaxe_nw_2",
+   "farmer_lv2_tools_pickaxe_nw_3",
+   "farmer_lv2_tools_pickaxe_nw_4",
+   "farmer_lv2_tools_pickaxe_nw_5",
+   "farmer_lv2_tools_pickaxe_nw_6",
+   "farmer_lv2_tools_pickaxe_nw_7"
+  ],
+  "farmer_lv2_tools_bench_rest_sw": [
+   "farmer_lv2_tools_bench_rest_sw_0",
+   "farmer_lv2_tools_bench_rest_sw_1",
+   "farmer_lv2_tools_bench_rest_sw_2",
+   "farmer_lv2_tools_bench_rest_sw_3"
+  ],
+  "farmer_lv2_tools_bench_rest_se": [
+   "farmer_lv2_tools_bench_rest_se_0",
+   "farmer_lv2_tools_bench_rest_se_1",
+   "farmer_lv2_tools_bench_rest_se_2",
+   "farmer_lv2_tools_bench_rest_se_3"
+  ],
+  "farmer_lv2_tools_bench_rest_ne": [
+   "farmer_lv2_tools_bench_rest_ne_0",
+   "farmer_lv2_tools_bench_rest_ne_1",
+   "farmer_lv2_tools_bench_rest_ne_2",
+   "farmer_lv2_tools_bench_rest_ne_3"
+  ],
+  "farmer_lv2_tools_bench_rest_nw": [
+   "farmer_lv2_tools_bench_rest_nw_0",
+   "farmer_lv2_tools_bench_rest_nw_1",
+   "farmer_lv2_tools_bench_rest_nw_2",
+   "farmer_lv2_tools_bench_rest_nw_3"
+  ]
+ },
+ "meta": {
+  "image": "farmer_lv2_tools.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1536,
+   "h": 1248
+  },
+  "scale": "1"
+ }
+}

@@ -43,6 +43,7 @@ def ensure_palette():
             spec.default_value = 0.2
         m.diffuse_color = srgb_to_linear(hex_color)
         m["hex"] = hex_color
+        m.use_fake_user = True  # keep unused palette colours (e.g. level colours) in the .blend
 
 
 def collection(name):

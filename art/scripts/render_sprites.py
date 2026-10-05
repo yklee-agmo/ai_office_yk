@@ -97,76 +97,122 @@ def render_to_array(scene, path):
     return arr.reshape(h, w, 4)  # bottom-to-top rows
 
 
-def save_sheet(rows, w, h, path):
-    """rows: list of lists of HxWx4 arrays (bottom-to-top). Row 0 is drawn at the top."""
-    cols = max(len(r) for r in rows)
-    H, W = h * len(rows), w * cols
+def save_sheet(seqs, w, h, path, max_w=2048):
+    """seqs: list of frame lists (HxWx4, bottom-to-top). Sequences are laid out left to right and
+    wrap to a new row when the next one does not fit in max_w. Returns {seq_index: [(x, y), ...]}."""
+    per_row = max(1, max_w // w)
+    placed, col, row = [], 0, 0
+    for seq in seqs:
+        if col + len(seq) > per_row:
+            col, row = 0, row + 1
+        placed.append([((col + i) * w, row * h) for i in range(len(seq))])
+        col += len(seq)
+    W = max(x + w for spots in placed for x, _ in spots)
+    H = h * (row + 1)
     sheet = np.zeros((H, W, 4), dtype=np.float32)
-    for ri, row in enumerate(rows):
-        y0 = H - (ri + 1) * h  # numpy row 0 = bottom of image
-        for ci, frame in enumerate(row):
-            sheet[y0:y0 + h, ci * w:(ci + 1) * w] = frame
+    for seq, spots in zip(seqs, placed):
+        for frame, (x, y) in zip(seq, spots):
+            y0 = H - y - h  # numpy row 0 = bottom of image
+            sheet[y0:y0 + h, x:x + w] = frame
     img = bpy.data.images.new(os.path.basename(path), W, H, alpha=True)
     img.pixels.foreach_set(sheet.ravel())
     img.filepath_raw = path
     img.file_format = "PNG"
     img.save()
     bpy.data.images.remove(img)
-    return W, H
+    return W, H, placed
+
+
+def set_hidden(names, hidden):
+    for o in with_children(names):
+        o.hide_render = hidden
 
 
 def render_sprite(scene, cam, cfg, spec, out_dir, tmp):
+    """Optional spec keys:
+    hide      - objects (with children) hidden unless an animation lists them in `show`
+    materials - {object: material} override of material slot 0 (level colours)
+    attach    - [[child, parent, [x, y, z]]] temporary parenting (e.g. farmer on the tractor seat)
+    anims     - {name: [start, end, count]} or {name: {"frames": [...], "show": [...]}}"""
     name = spec["name"]
     w, h = spec["size"]
+    objs = bpy.data.objects
+    saved_hide = {o: o.hide_render for o in scene.objects}
+    saved_mat = {}
+    for oname, mname in spec.get("materials", {}).items():
+        o = objs[oname]
+        saved_mat[o] = o.data.materials[0]
+        o.data.materials[0] = bpy.data.materials[mname]
+    saved_parent = {}
+    for child, parent, loc in spec.get("attach", []):
+        c = objs[child]
+        saved_parent[c] = (c.parent, c.location.copy(), c.rotation_euler.copy())
+        c.parent = objs[parent]
+        c.location = loc
+        c.rotation_euler = (0, 0, 0)
+
     keep = with_children(spec["include"])
-    saved = {o: o.hide_render for o in scene.objects}
     for o in scene.objects:
         if o.type in ("MESH", "CURVE", "EMPTY", "SURFACE", "META", "FONT"):
             o.hide_render = o not in keep
+    hide = spec.get("hide", [])
+    set_hidden(hide, True)
 
     setup_render(scene, w, h)
+    bpy.context.view_layer.update()
     if "anchorObject" in spec:
-        anchor = bpy.data.objects[spec["anchorObject"]].matrix_world.translation.copy()
+        anchor = objs[spec["anchorObject"]].matrix_world.translation.copy()
     else:
         anchor = Vector(spec["anchorWorld"])
     place_camera(cam, cfg, anchor, w, h)
     set_shift(cam, spec["anchorPx"], w, h)
 
-    rot_obj = bpy.data.objects[spec["rotate"]] if spec.get("rotate") else None
+    rot_obj = objs[spec["rotate"]] if spec.get("rotate") else None
     base_rot = rot_obj.rotation_euler.z if rot_obj else 0.0
     directions = spec.get("directions", [None])
     anims = spec.get("anims", {"static": None})
 
-    rows, frames_meta, animations = [], {}, {}
+    seqs, seq_keys, animations = [], [], {}
     for anim, anim_spec in anims.items():
+        show = []
+        if isinstance(anim_spec, dict):
+            show = anim_spec.get("show", [])
+            anim_spec = anim_spec["frames"]
+        set_hidden(show, False)
         frame_nums = sample_frames(anim_spec) if anim_spec else [scene.frame_current]
         for d in directions:
-            if rot_obj is not None and d is not None:
-                rot_obj.rotation_euler.z = base_rot + math.radians(cfg["directions"][d])
-            row, keys = [], []
+            seq, keys = [], []
             for i, f in enumerate(frame_nums):
                 scene.frame_set(f)
                 if rot_obj is not None and d is not None:
                     rot_obj.rotation_euler.z = base_rot + math.radians(cfg["directions"][d])
-                row.append(render_to_array(scene, os.path.join(tmp, f"{name}_{anim}_{d}_{i}.png")))
-                key = "_".join(p for p in (name, anim if anim_spec else None, d, str(i)) if p)
-                keys.append(key)
-                frames_meta[key] = {
-                    "frame": {"x": i * w, "y": len(rows) * h, "w": w, "h": h},
-                    "sourceSize": {"w": w, "h": h},
-                    "spriteSourceSize": {"x": 0, "y": 0, "w": w, "h": h},
-                    "anchor": {"x": spec["anchorPx"][0] / w, "y": spec["anchorPx"][1] / h},
-                }
+                seq.append(render_to_array(scene, os.path.join(tmp, f"{name}_{anim}_{d}_{i}.png")))
+                keys.append("_".join(p for p in (name, anim if anim_spec else None, d, str(i)) if p))
             animations["_".join(p for p in (name, anim if anim_spec else None, d) if p)] = keys
-            rows.append(row)
+            seqs.append(seq)
+            seq_keys.append(keys)
+        set_hidden(show, True)
 
     if rot_obj is not None:
         rot_obj.rotation_euler.z = base_rot
-    for o, v in saved.items():
+    for c, (parent, loc, rot) in saved_parent.items():
+        c.parent, c.location, c.rotation_euler = parent, loc, rot
+    for o, m in saved_mat.items():
+        o.data.materials[0] = m
+    for o, v in saved_hide.items():
         o.hide_render = v
 
     png = os.path.join(out_dir, f"{name}.png")
-    W, H = save_sheet(rows, w, h, png)
+    W, H, placed = save_sheet(seqs, w, h, png, spec.get("maxWidth", 2048))
+    frames_meta = {}
+    for keys, spots in zip(seq_keys, placed):
+        for key, (x, y) in zip(keys, spots):
+            frames_meta[key] = {
+                "frame": {"x": x, "y": y, "w": w, "h": h},
+                "sourceSize": {"w": w, "h": h},
+                "spriteSourceSize": {"x": 0, "y": 0, "w": w, "h": h},
+                "anchor": {"x": spec["anchorPx"][0] / w, "y": spec["anchorPx"][1] / h},
+            }
     sheet = {
         "frames": frames_meta,
         "animations": animations,

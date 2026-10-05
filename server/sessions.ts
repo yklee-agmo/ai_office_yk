@@ -67,6 +67,20 @@ export function toolLabel(tool: string, input: Record<string, unknown> | undefin
   return tool.slice(0, 40);
 }
 
+/**
+ * Whether an event of a session we don't have yet brings its farmer into the office. A fresh terminal
+ * (or the `claude --resume` picker, which starts a throwaway session first) only gets one once it is
+ * used: a history pick (SessionStart source "resume") or the first prompt.
+ */
+function createsFarmer(p: HookPayload): boolean {
+  switch (p.hook_event_name) {
+    case "SessionStart": return p.source === "resume";
+    case "SessionEnd": return false;
+    case "Notification": return p.notification_type !== "idle_prompt";
+    default: return true;
+  }
+}
+
 export class Sessions {
   private map = new Map<string, SessionView>();
   /** when the current active (thinking/working/waiting) stretch started */
@@ -182,7 +196,7 @@ export class Sessions {
     if (!p?.session_id || !p.hook_event_name) return null;
     let s = this.map.get(p.session_id);
     if (!s) {
-      if (p.hook_event_name === "SessionEnd") return null;
+      if (!createsFarmer(p)) return null;
       s = this.create(p, now);
     } else if (now < s.updatedAt - LATE_EVENT_MS) {
       // an older event delivered late (spool replay after newer live events): keep the newer state

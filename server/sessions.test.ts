@@ -7,7 +7,7 @@ const ev = (hook_event_name: string, extra: Record<string, unknown> = {}) =>
 
 test("a turn walks outdoor -> office -> farm -> outdoor", () => {
   const s = new Sessions();
-  let v = s.handle(ev("SessionStart"), 0)!;
+  let v = s.handle(ev("SessionStart", { source: "resume" }), 0)!;
   assert.equal(v.zone, "outdoor");
   assert.equal(v.project, "farm-app");
   assert.equal(v.name, "보리");
@@ -130,4 +130,15 @@ test("an older event arriving late does not roll the state back", () => {
   s.handle(ev("Stop"), 20_000);
   const v = s.handle(ev("PreToolUse", { tool_name: "Edit" }), 15_000)!; // replayed from the spool
   assert.equal(v.state, "done");
+});
+
+test("a fresh or picker session gets no farmer until it is resumed or prompted", () => {
+  const s = new Sessions();
+  assert.equal(s.handle(ev("SessionStart", { source: "startup" }), 0), null);
+  assert.equal(s.handle(ev("Notification", { notification_type: "idle_prompt" }), 60_000), null);
+  assert.equal(s.handle(ev("SessionEnd", { reason: "other" }), 70_000), null);
+  assert.equal(s.list().length, 0);
+  assert.equal(s.handle(ev("UserPromptSubmit", { prompt: "hi" }), 80_000)!.state, "thinking");
+  assert.ok(s.handle(ev("SessionStart", { session_id: "s2", source: "resume" }), 90_000));
+  assert.equal(s.list().length, 2);
 });

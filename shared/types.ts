@@ -133,7 +133,9 @@ export type ServerMessage =
   | { type: "accounts"; mode: SwitchMode; accounts: AccountView[] }
   | { type: "session"; session: SessionView }
   | { type: "removed"; id: string }
-  | { type: "notion"; notion: NotionView };
+  | { type: "notion"; notion: NotionView }
+  | { type: "notify"; notify: NotifyView }
+  | { type: "alert"; alert: AlertView };
 
 export const ZONE_OF_STATE: Record<SessionState, Zone> = {
   idle: "outdoor",
@@ -190,4 +192,27 @@ export interface NotionView {
   /** floor key -> project number (null = not a Notion project) */
   mapping: Record<string, number | null>;
   queue: NotionEntry[];
+}
+
+/** E-mail / browser alerts (docs/SPEC.md 4.8) */
+export type AlertKind = "limit" | "no-account" | "push" | "secret" | "permission" | "auth" | "test";
+export interface AlertView {
+  id: string;
+  kind: AlertKind;
+  key: string;
+  title: string;
+  lines: string[];
+  floor: string | null;
+  sessionId: string | null;
+  ts: number;
+  mail: "pending" | "sent" | "failed";
+  via?: "gmail" | "smtp";
+  error?: string;
+}
+export interface NotifyView {
+  to: string;
+  /** SMTP fallback configured in ~/.ai-office/secrets.json */
+  smtp: boolean;
+  lastResult: { ok: boolean; via?: string; error?: string; at: number } | null;
+  recent: AlertView[];
 }

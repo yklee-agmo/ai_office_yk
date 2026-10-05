@@ -21,6 +21,7 @@ import { hookStatus, installHooks } from "./setup.ts";
 import type { PermissionMode } from "./runner.ts";
 import { Memory } from "./memory.ts";
 import { Notion } from "./notion.ts";
+import { Notifier } from "./notify.ts";
 import { Guard } from "./security.ts";
 import { Sessions } from "./sessions.ts";
 import type { HookPayload } from "./sessions.ts";
@@ -53,6 +54,18 @@ const notion = new Notion({ store, floors, oneshot: { accounts, home: OFFICE_HOM
 memory.onSummary = (m) => notion.onSummary(m);
 notion.onChange = (v) => broadcast({ type: "notion", notion: v });
 floors.onChange(() => broadcast({ type: "notion", notion: notion.view() })); // mapping of a new floor
+const notifier = new Notifier({ store, oneshot: { accounts, home: OFFICE_HOME } });
+notifier.onAlert = (a) => broadcast({ type: "alert", alert: a });
+notifier.onChange = (v) => broadcast({ type: "notify", notify: v });
+runner.alert = (a) => notifier.raise(a);
+runner.resolveAlert = (key) => notifier.resolve(key);
+/** an account works again: its limit alert (and "no account") may be mailed next time */
+function limitCleared(name: string) {
+  accounts.clearLimit(name);
+  notifier.resolve(`limit:${name}`);
+  notifier.resolve("no-account");
+  pushAccounts();
+}
 const clients = new Set<http.ServerResponse>();
 
 /** add the new part of a session's transcript to the search index */
@@ -204,24 +217,46 @@ function processHook(payload: HookEvent, replay = false) {
   if (ev === "StopFailure" && payload.error_type === "rate_limit") {
     // usage limit: mark the account; web sessions switch account (auto) or rest (manual)
     if (managed && !replay) runner.handleLimit(s.id, payload.message);
-    else accounts.markLimited(s.account ?? account, payload.message, now);
+    else {
+      const name = s.account ?? account;
+      const until = accounts.markLimited(name, payload.message, now);
+      const lines = [`세션: ${s.name} · ${s.project}`, `리셋 예정: ${new Date(until).toTimeString().slice(0, 5)}`];
+      if (!replay && accounts.pickAvailable()) {
+        notifier.raise({ kind: "limit", key: `limit:${name}`, title: `${name} 계정 한도 도달`, lines: [...lines, "터미널 세션은 다른 계정으로 다시 로그인하거나 리셋 후 이어가세요."], floor: s.floor, sessionId: s.id });
+      } else if (!replay) {
+        notifier.raise({ kind: "no-account", key: "no-account", title: "사용 가능한 Claude 계정이 없어요", lines, floor: s.floor, sessionId: s.id });
+      }
+    }
     pushAccounts();
+  }
+  if (ev === "StopFailure" && /auth/i.test(payload.error_type ?? "") && !replay) {
+    const name = s.account ?? account;
+    notifier.raise({
+      kind: "auth", key: `auth:${name}`, title: `${name} 계정 로그인이 풀렸어요`,
+      lines: [`세션: ${s.name} · ${s.project}`, name === "default" ? "터미널에서 claude 로 다시 로그인하세요." : `npm run account:login ${name}`],
+      floor: s.floor, sessionId: s.id,
+    });
+  }
+  // a session waiting for the user's approval: mail if it is still waiting after a while
+  const waitKey = `permission:${s.id}`;
+  if (!replay && (ev === "PermissionRequest" || (ev === "Notification" && payload.notification_type === "permission_prompt"))) {
+    notifier.waitThenRaise({
+      kind: "permission", key: waitKey, title: `${s.name} 세션이 승인을 기다려요 (${s.project})`,
+      lines: [payload.tool_name ? `요청한 작업: ${payload.tool_name}` : "요청한 작업: 권한 확인", "터미널이나 오피스 패널에서 확인해 주세요."],
+      floor: s.floor, sessionId: s.id,
+    });
+  } else if (ev === "PostToolUse" || ev === "PostToolUseFailure" || ev === "UserPromptSubmit" || ev === "Stop" || ev === "SessionEnd") {
+    notifier.resolve(waitKey);
   }
   if (ev === "UserPromptSubmit") memory.cancel(s.id); // still working: summarize when it goes quiet
   if (ev === "SessionEnd" && !replay) {
     indexTranscript(s);
     memory.schedule(s, 5_000);
   }
-  if (ev === "Notification" && payload.notification_type === "quota_auto_resume_fired") {
-    accounts.clearLimit(s.account ?? account);
-    pushAccounts();
-  }
+  if (ev === "Notification" && payload.notification_type === "quota_auto_resume_fired") limitCleared(s.account ?? account);
   if (ev === "Stop") {
     // a finished turn proves the account works again
-    if (accounts.limitedUntil(s.account ?? account)) {
-      accounts.clearLimit(s.account ?? account);
-      pushAccounts();
-    }
+    if (accounts.limitedUntil(s.account ?? account)) limitCleared(s.account ?? account);
     if (!replay) {
       indexTranscript(s);
       memory.schedule(s);
@@ -269,6 +304,7 @@ route("GET", "/api/events", false, (req, res) => {
   res.write(`data: ${JSON.stringify(hello)}\n\n`);
   res.write(`data: ${JSON.stringify(accountsMessage())}\n\n`);
   res.write(`data: ${JSON.stringify({ type: "notion", notion: notion.view() } satisfies ServerMessage)}\n\n`);
+  res.write(`data: ${JSON.stringify({ type: "notify", notify: notifier.view() } satisfies ServerMessage)}\n\n`);
   clients.add(res);
   const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
   req.on("close", () => {
@@ -316,6 +352,15 @@ route("POST", "/api/notion/skip", true, async (req, res) => {
 route("GET", "/api/notion/weekly", false, async (req, res) => {
   const u = new URL(req.url ?? "/", "http://x");
   json(res, 200, await notion.weekly(u.searchParams.get("floor") ?? "", u.searchParams.get("refresh") === "1"));
+});
+/** e-mail alerts: recipient, delivery status, recent alerts, test mail */
+route("GET", "/api/notify", false, (_req, res) => json(res, 200, notifier.view()));
+route("POST", "/api/notify/test", true, async (_req, res) => json(res, 200, await notifier.test()));
+route("POST", "/api/notify/to", true, async (req, res) => {
+  const { to } = JSON.parse(await readBody(req)) as { to?: string };
+  if (!to || !/^[^\s@]+@[^\s@]+$/.test(to.trim())) return json(res, 400, { error: "메일 주소 형식이 아니에요" });
+  notifier.setTo(to);
+  json(res, 200, notifier.view());
 });
 route("GET", "/api/token", false, (_req, res) => json(res, 200, { token: guard.token }));
 route("POST", "/api/sessions", true, async (req, res) => {
@@ -405,4 +450,4 @@ server.listen(PORT, HOST, () => {
   });
 });
 
-export { accounts, floors, guard, index, json, memory, notion, readBody, runner, sessions, store };
+export { accounts, floors, guard, index, json, memory, notifier, notion, readBody, runner, sessions, store };

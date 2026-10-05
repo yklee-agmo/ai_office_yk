@@ -63,6 +63,7 @@
     .ntn-md { font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
     .ntn-weekly { max-height: 40vh; overflow: auto; background: #fffaf0; border: 1px solid #efe6d8; border-radius: 8px; padding: 8px; }
     .ntn-entry.sent, .ntn-entry.skipped { opacity: .55; }
+    .ntf-to { flex: 1; min-width: 160px; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: #fff; color: var(--ink); }
 
     /* setup banner (hook missing on this PC) */
     #setup { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; max-width: min(640px, calc(100vw - 32px));
@@ -131,6 +132,7 @@
     <div class="card" id="accounts"></div>
     <div class="card" id="search"></div>
     <div class="card" id="notion"></div>
+    <div class="card" id="notify"></div>
   </header>
   <div id="setup" hidden>
     <b>⚠ 이 PC에는 AI Office hook이 설치되지 않았어요.</b>

@@ -9,6 +9,7 @@ import path from "node:path";
 import type { SessionView } from "../shared/types.ts";
 import type { Accounts } from "./accounts.ts";
 import type { Floors } from "./floors.ts";
+import type { AlertInput } from "./notify.ts";
 import { branchName, commitAll, createWorktree, gitInfo, push, slugify, unpushedCount } from "./gitops.ts";
 import type { Sessions } from "./sessions.ts";
 import type { Store } from "./store.ts";
@@ -58,6 +59,10 @@ export class Runner {
   private worktreeBase: string;
   /** a limit was already handled for this run (stdout result and StopFailure hook both report it) */
   private limitHandled = new Set<string>();
+
+  /** e-mail / browser alerts (server/notify.ts) */
+  alert?: (a: AlertInput) => void;
+  resolveAlert?: (key: string) => void;
 
   /** command (+ leading args) used to run claude; tests pass a fake */
   private claude: string[];
@@ -168,6 +173,13 @@ export class Runner {
     this.limitHandled.add(id);
     const at = new Date(until).toTimeString().slice(0, 5);
     const next = this.accounts.mode === "auto" ? this.accounts.pickAvailable([account]) : null;
+    const where = [`세션: ${s?.name ?? id} · ${m.project}`, `리셋 예정: ${at}`];
+    if (next) this.alert?.({ kind: "limit", key: `limit:${account}`, title: `${account} 계정 한도 → ${next} 계정으로 자동 교대`, lines: where, floor: m.floor, sessionId: id });
+    else if (this.accounts.mode === "manual" && this.accounts.pickAvailable([account])) {
+      this.alert?.({ kind: "limit", key: `limit:${account}`, title: `${account} 계정 한도 — 수동 전환 대기`, lines: [...where, "오피스 패널에서 다른 계정을 골라 이어가세요."], floor: m.floor, sessionId: id });
+    } else {
+      this.alert?.({ kind: "no-account", key: "no-account", title: "사용 가능한 Claude 계정이 없어요", lines: [...where, this.allLimitedMessage()], floor: m.floor, sessionId: id });
+    }
     if (next && !this.procs.has(id)) {
       m.account = next;
       this.store.saveManaged(m);
@@ -290,8 +302,13 @@ export class Runner {
     const unpushed = await unpushedCount(m.cwd);
     if (r.blocked?.length) {
       this.sessions.patch(id, { unpushed, lastError: `비밀정보가 감지돼 커밋을 멈췄어요: ${r.blocked.join(", ")}`.slice(0, 300) });
+      this.alert?.({
+        kind: "secret", key: `secret:${id}`, title: `비밀정보가 감지돼 커밋을 멈췄어요 (${m.project})`,
+        lines: [`세션: ${s?.name ?? id} · 브랜치 ${m.branch}`, ...r.blocked.map((b) => `발견: ${b}`), "값 자체는 메일에 넣지 않았어요."], floor: m.floor, sessionId: id,
+      });
       return;
     }
+    if (!r.error) this.resolveAlert?.(`secret:${id}`);
     if (r.error) this.sessions.patch(id, { unpushed, lastError: `커밋 실패: ${r.error}`.slice(0, 300) });
     else this.sessions.patch(id, { unpushed });
     if (unpushed > 0) this.armPush(id);
@@ -326,7 +343,9 @@ export class Runner {
     this.sessions.patch(id, { shipping: "shipping", lastError: null });
     const r = await push(m.cwd, m.branch);
     const unpushed = await unpushedCount(m.cwd);
+    const s = this.sessions.get(id);
     if (r.ok) {
+      this.resolveAlert?.(`push:${id}`);
       this.sessions.patch(id, { shipping: "shipped", unpushed });
       setTimeout(() => {
         if (this.sessions.get(id)?.shipping === "shipped") this.sessions.patch(id, { shipping: "idle" });
@@ -335,6 +354,10 @@ export class Runner {
       this.sessions.patch(id, {
         shipping: "stuck", unpushed,
         lastError: `${r.conflict ? "충돌로 push를 멈췄어요" : "push 실패"}: ${r.error ?? ""}`.slice(0, 300),
+      });
+      this.alert?.({
+        kind: "push", key: `push:${id}`, title: `${r.conflict ? "충돌로 push를 멈췄어요" : "push 실패"} (${m.project})`,
+        lines: [`세션: ${s?.name ?? id} · 브랜치 ${m.branch}`, `원인: ${(r.error ?? "").slice(0, 300)}`, `미push 커밋 ${unpushed}개`], floor: m.floor, sessionId: id,
       });
     }
     return r;

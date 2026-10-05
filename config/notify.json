@@ -1,0 +1,8 @@
+{
+  "_comment": "이메일 알림 (docs/SPEC.md 4.8). to는 화면에서 바꿀 수 있음. SMTP 예비 계정은 ~/.ai-office/secrets.json (git 제외)",
+  "to": "yklee@agmo.farm",
+  "batchMinutes": 2,
+  "permissionWaitMinutes": 10,
+  "repeatHours": 6,
+  "officeUrl": "http://127.0.0.1:4848"
+}

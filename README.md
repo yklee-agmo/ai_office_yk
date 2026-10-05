@@ -50,6 +50,10 @@ npm run service:install  # 로그인할 때 서버가 자동으로 켜지게 (�
   일일정리 오늘 페이지 맨 아래에 `## [HH:MM] 축약명 · 제목` 형식으로 추가합니다. 기본은 **확인 후 기록**(대기열에서 [기록]), 자동/끄기 선택 가능.
   "이번주 할 일 보기"로 주간보고의 그 프로젝트 섹션을 읽어 옵니다 (오피스는 주간보고에 쓰지 않음).
   노션은 계정의 claude.ai 노션 커넥터로 접근하고(토큰 저장 없음), 실패하면 프로젝트의 `주간업무_전달.md`에 남깁니다.
+- **이메일 알림**: 상단 **"🔔 알림"** 카드. 한도 도달·사용 가능한 계정 없음·push 실패/충돌·비밀정보 감지·10분 넘은 승인 대기·로그인 만료를
+  2분 단위로 묶어 메일로 보냅니다 (같은 문제는 해결될 때까지 한 번만). 기본은 Claude 계정의 Gmail 커넥터, 안 되면 SMTP 예비:
+  `~/.ai-office/secrets.json`에 `{"smtp": {"host": "smtp.gmail.com", "port": 465, "user": "…", "pass": "앱 비밀번호"}}`.
+  화면을 열어 두면 브라우저 알림도 뜹니다.
 - 다른 웹사이트가 API를 호출하지 못하도록, 쓰기 요청은 서버가 시작할 때마다 새로 만드는 토큰과 Origin 검사를 거칩니다.
 
 | 명령 | 설명 |
@@ -70,12 +74,12 @@ npm run service:install  # 로그인할 때 서버가 자동으로 켜지게 (�
 server/   index.ts (HTTP + SSE), sessions.ts (hook 이벤트 → 상태/구역/레벨/견습생), store.ts (SQLite), hook.mjs (Claude hook)
           floors.ts (층=프로젝트), runner.ts (웹에서 claude 실행·계정 전환), gitops.ts (worktree·커밋·push·비밀정보 검사),
           accounts.ts (계정·한도), security.ts, memory.ts (요약 → memory.md), transcripts.ts (대화 읽기·검색 인덱스),
-          memory-hook.mjs (새 세션에 memory.md 주입), notion.ts (노션 일일정리·주간보고), oneshot.ts (백그라운드 claude -p)
+          memory-hook.mjs (새 세션에 memory.md 주입), notion.ts (노션 일일정리·주간보고), oneshot.ts (백그라운드 claude -p), notify.ts·smtp.ts (이메일 알림)
 web/      Vite + PixiJS 화면 (src/office.ts 층, character.ts 농부·견습생, layout.ts 자리·경로,
-          floorbar.ts 층 선택, panel.ts 상세 패널, launch.ts 새 작업, accounts.ts 계정 카드, search.ts 기억 검색, notion.ts 노션 카드)
+          floorbar.ts 층 선택, panel.ts 상세 패널, launch.ts 새 작업, accounts.ts 계정 카드, search.ts 기억 검색, notion.ts 노션 카드, notify.ts 알림 카드)
 shared/   서버와 화면이 함께 쓰는 타입
 art/      Blender 원본, 모델 생성 스크립트, 스프라이트 렌더 파이프라인
-config/   notion.json (노션 페이지 ID·프로젝트 표)
+config/   notion.json (노션 페이지 ID·프로젝트 표), notify.json (알림 받는 주소·간격)
 scripts/  hook 설치, 계정 관리(accounts.mjs), 기억 검색(memory.mjs), 서비스 등록, 개발 실행, 데모
 ```
 

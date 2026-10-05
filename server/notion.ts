@@ -182,7 +182,7 @@ export class Notion {
     if (!p) return null;
     const e: NotionEntry = {
       id: m.id, floor: m.floor, projectNo: p.no, short: p.short, date: localDate(m.to), time: localTime(m.to),
-      title: m.title, markdown: renderEntry(p, m), status: "pending", createdAt: Date.now(),
+      title: m.title, markdown: renderEntry(p, m), status: "pending", createdAt: Date.now(), sessionId: m.sessionId,
     };
     if (this.get(e.id)) return null;
     this.save(e);

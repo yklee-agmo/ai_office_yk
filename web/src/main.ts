@@ -61,6 +61,7 @@ async function main() {
     refreshPr: async (id) => void (await fetch(`/api/sessions/${sid(id)}/pr`)),
     switchAccount: async (id, account) => void (await api.post(`/api/sessions/${sid(id)}/switch`, { account })),
     accountOptions: (current) => accountOptions(accountList, current),
+    checkout: (id, body) => (body ? api.post(`/api/sessions/${sid(id)}/checkout`, body) : api.get(`/api/sessions/${sid(id)}/checkout`)),
   };
   let accountList: AccountView[] = [];
   const accountsPanel = new AccountsPanel($("accounts"), {

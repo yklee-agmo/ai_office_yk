@@ -228,6 +228,11 @@ export class Runner {
   stop(id: string) {
     const p = this.procs.get(id);
     if (!p?.pid) throw new Error("실행 중인 작업이 없어요");
+    this.kill(p);
+  }
+
+  private kill(p: ChildProcess) {
+    if (!p.pid) return;
     if (process.platform === "win32") execFile("taskkill", ["/PID", String(p.pid), "/T", "/F"], { windowsHide: true }, () => {});
     else {
       try {
@@ -236,6 +241,42 @@ export class Runner {
         p.kill("SIGTERM");
       }
     }
+  }
+
+  /**
+   * Clock-out: stop the running claude (if any) and wait for it to exit, and cancel the pending auto push
+   * and account switch. Unlike stop() it does not mind when nothing runs. true = a process was stopped.
+   */
+  async halt(id: string, waitMs = 5_000): Promise<boolean> {
+    this.clearPushTimer(id);
+    this.pendingSwitch.delete(id);
+    const p = this.procs.get(id);
+    if (!p) return false;
+    let timer: NodeJS.Timeout | undefined;
+    const exited = new Promise<void>((resolve) => {
+      p.once("exit", () => resolve());
+      timer = setTimeout(resolve, waitMs);
+    });
+    this.kill(p);
+    await exited;
+    clearTimeout(timer);
+    this.pendingSwitch.delete(id);
+    return true;
+  }
+
+  /** commit message of a session checkpoint (Stop hook and clock-out) */
+  private commitMessage(m: ManagedMeta): string {
+    const s = this.sessions.get(m.id);
+    const subject = (m.lastPrompt ?? m.title).split("\n")[0].slice(0, 72);
+    return `${subject}\n\nAI-Office-Session: ${s?.name ?? ""} (${m.id})\nAI-Office-Task: ${m.title}`;
+  }
+
+  /** Commit what is left in the session worktree now (clock-out fix). Same secret scan as every turn. */
+  async commitNow(id: string): Promise<{ committed: boolean; blocked?: string[]; error?: string }> {
+    const m = this.gitMeta(id);
+    const r = await commitAll(m.cwd, this.commitMessage(m));
+    this.sessions.patch(id, { unpushed: await unpushedCount(m.cwd) });
+    return r;
   }
 
   private run(m: ManagedMeta, sessionArgs: string[], prompt: string) {
@@ -300,9 +341,7 @@ export class Runner {
     const m = this.metas.get(id);
     if (!m?.branch) return;
     const s = this.sessions.get(id);
-    const subject = (m.lastPrompt ?? m.title).split("\n")[0].slice(0, 72);
-    const message = `${subject}\n\nAI-Office-Session: ${s?.name ?? ""} (${id})\nAI-Office-Task: ${m.title}`;
-    const r = await commitAll(m.cwd, message);
+    const r = await commitAll(m.cwd, this.commitMessage(m));
     const unpushed = await unpushedCount(m.cwd);
     if (r.blocked?.length) {
       this.sessions.patch(id, { unpushed, lastError: `비밀정보가 감지돼 커밋을 멈췄어요: ${r.blocked.join(", ")}`.slice(0, 300) });

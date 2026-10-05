@@ -296,7 +296,8 @@ export class Farmer {
   /** Screen position above the head where the to-do badges go, or null when there is nothing to show. */
   todoAnchor(): { x: number; y: number } | null {
     if (this.leaving || this.dead || !this.s.todos?.length) return null;
-    const p = this.root.toGlobal({ x: 0, y: TODO_Y });
+    // above the speech bubble when there is one (e.g. "휴식 중" with a commit still waiting)
+    const p = this.root.toGlobal({ x: 0, y: this.bubble.visible ? this.bubble.position.y - 28 : TODO_Y });
     return { x: p.x, y: p.y };
   }
 
@@ -430,7 +431,8 @@ export class Farmer {
       this.star.position.set(0, -140 - t * 30);
       this.star.alpha = 1 - Math.max(0, t - 0.7) / 0.3;
     }
-    this.renderBubble(leveling ? `Lv ${level} UP!` : this.leaving ? null : this.s.bubble);
+    // leaving: the bubble says why ("창이 닫혀서 퇴근해요" ...)
+    this.renderBubble(leveling ? `Lv ${level} UP!` : this.s.bubble);
     this.warn.visible = this.s.state === "waiting" && !leveling;
     this.crate.visible = Boolean(this.s.harvest?.length) && !this.leaving;
     this.bubble.position.y = this.warn.visible ? -150 : -128;

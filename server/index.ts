@@ -138,7 +138,7 @@ setInterval(() => sessions.tick(), 30_000).unref();
  * A later hook event of the same session brings it back.
  */
 function sweepClosed(now = Date.now()) {
-  for (const id of closedSessions(sessions.list(), (x) => !!runner.meta(x), processAlive, now)) sessions.end(id, now);
+  for (const id of closedSessions(sessions.list(), (x) => !!runner.meta(x), processAlive, now)) sessions.end(id, now, "창이 닫혀서 퇴근해요");
 }
 setInterval(() => sweepClosed(), 30_000).unref();
 

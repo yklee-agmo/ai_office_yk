@@ -58,6 +58,19 @@ test("long idle moves to the lounge", () => {
   s.handle(ev("Stop"), 0);
   s.tick(21 * 60_000);
   assert.equal(s.list()[0].zone, "lounge");
+  assert.equal(s.list()[0].bubble, "20분 동안 지시가 없어 휴식 중", "the farmer says why it went to the lounge");
+});
+
+test("a farmer leaving by the elevator says why", () => {
+  const s = new Sessions();
+  s.handle(ev("UserPromptSubmit"), 0);
+  assert.equal(s.end("s1", 1_000, "창이 닫혀서 퇴근해요")?.bubble, "창이 닫혀서 퇴근해요");
+  const t = new Sessions();
+  t.handle(ev("UserPromptSubmit"), 0);
+  assert.equal(t.handle(ev("SessionEnd"), 1_000)?.bubble, "세션 종료 · 퇴근해요");
+  const u = new Sessions();
+  u.handle(ev("UserPromptSubmit"), 0);
+  assert.equal(u.end("s1", 1_000)?.bubble, "퇴근해요");
 });
 
 test("helpers", () => {
@@ -108,6 +121,7 @@ test("after a restart, silent 'working' sessions are settled without counting th
   const v = s.list()[0];
   assert.equal(v.state, "done");
   assert.equal(v.zone, "outdoor");
+  assert.equal(v.bubble, "10분 넘게 소식이 없어 대기로 바꿨어요");
   assert.equal(v.activeMs, 60_000); // the 11 silent minutes are not added
 });
 

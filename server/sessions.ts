@@ -122,7 +122,7 @@ export class Sessions {
       this.activeSince.delete(s.id);
       s.state = "done";
       s.zone = ZONE_OF_STATE.done;
-      s.bubble = null;
+      s.bubble = `${Math.round(quietMs / 60_000)}분 넘게 소식이 없어 대기로 바꿨어요`;
       s.apprentices = [];
       this.emit(s);
       n++;
@@ -300,7 +300,7 @@ export class Sessions {
           if (s.state !== "resting") this.setState(s, "done", now);
           break;
         }
-        this.markEnded(s, now);
+        this.markEnded(s, now, "세션 종료 · 퇴근해요");
         break;
       default:
         break;
@@ -311,10 +311,10 @@ export class Sessions {
     return s;
   }
 
-  /** "ended": the farmer walks into the elevator, then the session leaves the office (its record stays) */
-  private markEnded(s: SessionView, now: number) {
+  /** "ended": the farmer walks into the elevator (saying why), then the session leaves the office (its record stays) */
+  private markEnded(s: SessionView, now: number, reason: string | null = null) {
     this.setState(s, "ended", now);
-    s.bubble = null;
+    s.bubble = reason;
     s.tool = null;
     s.apprentices = [];
     setTimeout(() => this.remove(s.id), ENDED_LINGER_MS).unref?.();
@@ -324,11 +324,11 @@ export class Sessions {
    * Clock a session out from the office ("퇴근하기"), like a SessionEnd hook. A later hook event of the
    * same session (`claude --resume`, or a terminal that kept running) brings it back as before.
    */
-  end(id: string, now = Date.now()): SessionView | null {
+  end(id: string, now = Date.now(), reason = "퇴근해요"): SessionView | null {
     const s = this.map.get(id);
     if (!s) return null;
     if (s.state !== "ended") {
-      this.markEnded(s, now);
+      this.markEnded(s, now, reason);
       s.updatedAt = now;
       this.emit(s);
     }
@@ -381,6 +381,7 @@ export class Sessions {
     for (const s of this.map.values()) {
       if ((s.state === "done" || s.state === "idle") && now - s.updatedAt > IDLE_TO_LOUNGE_MS) {
         this.setState(s, "resting", now);
+        s.bubble = `${IDLE_TO_LOUNGE_MS / 60_000}분 동안 지시가 없어 휴식 중`;
         s.updatedAt = now;
         this.emit(s);
         continue;

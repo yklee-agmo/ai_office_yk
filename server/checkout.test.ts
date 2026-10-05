@@ -126,7 +126,7 @@ test("a terminal session with unpushed commits is reported, never pushed", async
   const t = await setup();
   try {
     const id = "term-1";
-    t.sessions.handle({ session_id: id, hook_event_name: "SessionStart", cwd: t.repo } as never, Date.now());
+    t.sessions.handle({ session_id: id, hook_event_name: "UserPromptSubmit", cwd: t.repo } as never, Date.now());
     fs.writeFileSync(path.join(t.repo, "local.txt"), "mine\n");
     g(t.repo, "add", "-A");
     g(t.repo, "commit", "-q", "-m", "local work");
@@ -165,6 +165,67 @@ test("force=true clocks a web session out with its work left as is", async () =>
     // a late SessionEnd hook of the stopped claude does not bring the farmer back to work
     t.sessions.handle({ session_id: m.id, hook_event_name: "SessionEnd", cwd: m.cwd } as never, Date.now());
     assert.equal(t.sessions.get(m.id)?.state, "ended");
+  } finally {
+    fs.rmSync(t.base, { recursive: true, force: true });
+  }
+});
+
+test("to-dos of a finished web turn: read the answer, commit and push with one click each", async () => {
+  const t = await setup();
+  try {
+    const m = await managed(t);
+    // a transcript whose last answer becomes the preview
+    const tr = path.join(t.base, "t.jsonl");
+    fs.writeFileSync(tr, [
+      { type: "user", message: { content: "로그인 버그 고쳐줘" } },
+      { type: "assistant", message: { id: "a1", content: [{ type: "text", text: "고쳤어요.   세션 만료를\n다시 확인합니다." }] } },
+    ].map((x) => JSON.stringify(x)).join("\n") + "\n");
+    t.sessions.handle({ session_id: m.id, hook_event_name: "UserPromptSubmit", cwd: m.cwd, transcript_path: tr } as never, Date.now());
+    assert.deepEqual(await t.checkout.todos(m.id), [], "nothing while it works");
+    t.sessions.handle({ session_id: m.id, hook_event_name: "Stop", cwd: m.cwd } as never, Date.now());
+    t.checkout.turnEnded(m.id);
+
+    let todos = await t.checkout.todos(m.id);
+    assert.deepEqual(todos.map((x) => x.key), ["reply", "commit"]);
+    assert.equal(todos[0].detail, "고쳤어요. 세션 만료를 다시 확인합니다.");
+    assert.equal(todos[1].action, "커밋하기");
+
+    await t.checkout.refreshTodos(m.id);
+    assert.equal(t.sessions.get(m.id)?.todos?.length, 2, "put on the session for the web UI");
+
+    assert.equal((await t.checkout.doTodo(m.id, "reply")).message, "확인했어요");
+    assert.equal((await t.checkout.doTodo(m.id, "commit")).message, "커밋했어요");
+    todos = t.sessions.get(m.id)!.todos!;
+    assert.deepEqual(todos.map((x) => x.key), ["push"]);
+    assert.equal(todos[0].action, "push하기");
+    assert.equal((await t.checkout.doTodo(m.id, "push")).message, "push했어요");
+    assert.deepEqual(t.sessions.get(m.id)?.todos, []);
+    assert.equal(g(t.origin, "log", "-1", "--format=%s", m.branch!), "로그인 버그 고쳐줘");
+
+    // the next prompt: the answer counts as read
+    t.checkout.turnEnded(m.id);
+    t.checkout.turnStarted(m.id);
+    assert.deepEqual(await t.checkout.todos(m.id), []);
+  } finally {
+    fs.rmSync(t.base, { recursive: true, force: true });
+  }
+});
+
+test("to-dos of a terminal session ask the user to hand git to claude, the office never runs it", async () => {
+  const t = await setup();
+  try {
+    const id = "term-2";
+    t.sessions.handle({ session_id: id, hook_event_name: "UserPromptSubmit", cwd: t.repo } as never, Date.now());
+    fs.writeFileSync(path.join(t.repo, "draft.txt"), "wip\n");
+    t.sessions.handle({ session_id: id, hook_event_name: "Stop", cwd: t.repo } as never, Date.now());
+    t.checkout.turnEnded(id);
+    const todos = await t.checkout.todos(id);
+    assert.deepEqual(todos.map((x) => x.key), ["reply", "commit"]);
+    assert.equal(todos[0].detail, "답변이 끝났어요. 확인해 주세요.", "no transcript: plain text");
+    assert.equal(todos[1].action, null);
+    assert.match(todos[1].ask ?? "", /커밋/);
+    await assert.rejects(t.checkout.doTodo(id, "commit"), /터미널 세션/);
+    assert.match(g(t.repo, "status", "--porcelain"), /draft\.txt/, "left as is");
   } finally {
     fs.rmSync(t.base, { recursive: true, force: true });
   }

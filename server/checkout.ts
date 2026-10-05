@@ -3,8 +3,11 @@
 // entry); terminal sessions work in the user's own checkout, so they are only reported, never touched.
 // Clocking out ends the session in the office (the farmer leaves by the elevator); its record stays,
 // so `claude --resume` brings it back later.
+//
+// The same checks feed the "next things to do" over a farmer whose turn finished (todos): read the answer,
+// commit, push, write to Notion, each with a one-click button where the office may do it.
 import fs from "node:fs";
-import type { CheckoutItem, CheckoutResult, NotionEntry } from "../shared/types.ts";
+import type { CheckoutItem, CheckoutResult, NotionEntry, SessionState, TodoItem } from "../shared/types.ts";
 import { gitInfo, unpushedCount } from "./gitops.ts";
 import type { Memory } from "./memory.ts";
 import type { Notion } from "./notion.ts";
@@ -12,10 +15,37 @@ import { dirtyFiles } from "./pr.ts";
 import type { Runner } from "./runner.ts";
 import type { Sessions } from "./sessions.ts";
 import type { Store } from "./store.ts";
+import { readTranscript } from "./transcripts.ts";
 
 const OPEN: NotionEntry["status"][] = ["pending", "sending", "fallback"];
 const TERMINAL_NOTE = "터미널 세션은 오피스에서 끌 수 없어요. 터미널 창의 claude는 직접 종료해 주세요.";
 const list = (files: string[]) => files.slice(0, 3).map((f) => f.slice(3).trim() || f.trim()).join(", ") + (files.length > 3 ? " …" : "");
+
+/** no to-dos while the farmer is busy (or gone) */
+const NO_TODOS = new Set<SessionState>(["thinking", "working", "waiting", "ended"]);
+/** terminal sessions: the office never touches their checkout, so the user hands this to claude */
+const ASK: Partial<Record<TodoItem["key"], string>> = {
+  commit: "지금까지 바뀐 파일을 확인하고, 비밀정보가 없으면 알맞은 메시지로 커밋해줘.",
+  push: "커밋한 내용을 원격 저장소로 push해줘.",
+};
+const ACTION: Record<CheckoutItem["key"], string> = { commit: "커밋하기", push: "push하기", notion: "노션에 기록" };
+const TAIL_BYTES = 256 * 1024;
+
+/** Preview of the newest answer in a transcript (only the tail of the file is read). */
+export function lastAnswer(file: string | null | undefined, max = 280): string | null {
+  if (!file || !fs.existsSync(file)) return null;
+  try {
+    const size = fs.statSync(file).size;
+    // starting mid-file: the cut first line is not valid JSON and is skipped
+    const { messages } = readTranscript(file, Math.max(0, size - TAIL_BYTES));
+    const m = [...messages].reverse().find((x) => x.role === "assistant" && x.text);
+    if (!m) return null;
+    const t = m.text.replace(/\s+/g, " ").trim();
+    return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+  } catch {
+    return null;
+  }
+}
 
 /** where the session works and whether the office may commit / push there */
 interface Place { cwd: string | null; managed: boolean; cleaned: boolean }
@@ -27,6 +57,10 @@ export class Checkout {
   private notion: Pick<Notion, "projectOf" | "entries" | "send" | "mode">;
   private store: Pick<Store, "summaries">;
   private busy = new Set<string>();
+  /** sessions whose last turn finished and whose answer was not acknowledged yet */
+  private unread = new Set<string>();
+  /** newest refreshTodos call per session (an older, slower one must not overwrite it) */
+  private todoSeq = new Map<string, number>();
 
   constructor(deps: {
     runner: Runner; sessions: Sessions; store: Pick<Store, "summaries">;
@@ -92,6 +126,88 @@ export class Checkout {
     if (managed) await this.runner.halt(id);
     this.sessions.end(id);
     return managed ? undefined : TERMINAL_NOTE;
+  }
+
+  // ---- next things to do (shown over the farmer) ----
+
+  /** a turn finished (Stop): its answer waits to be read */
+  turnEnded(id: string) {
+    this.unread.add(id);
+  }
+
+  /** a new prompt: the previous answer was read */
+  turnStarted(id: string) {
+    this.unread.delete(id);
+  }
+
+  /** What the user should do next for this session. Empty while it works (no git calls then). */
+  async todos(id: string): Promise<TodoItem[]> {
+    const s = this.sessions.get(id);
+    if (!s || NO_TODOS.has(s.state)) return [];
+    const out: TodoItem[] = [];
+    if (this.unread.has(id) && s.state === "done") {
+      out.push({ key: "reply", detail: lastAnswer(s.transcript) ?? "답변이 끝났어요. 확인해 주세요.", action: null });
+    }
+    const checks = [...(await this.gitItems(this.place(id))), await this.notionItem(id, false)];
+    for (const i of checks) {
+      if (i.ok || i.na) continue;
+      const ask = i.fixable ? undefined : ASK[i.key];
+      out.push({ key: i.key, detail: i.detail, action: i.fixable ? ACTION[i.key] : null, ...(ask ? { ask } : {}) });
+    }
+    return out;
+  }
+
+  /** Recompute the to-dos and put them on the session when they changed. */
+  async refreshTodos(id: string): Promise<void> {
+    const seq = (this.todoSeq.get(id) ?? 0) + 1;
+    this.todoSeq.set(id, seq);
+    let todos: TodoItem[] = [];
+    try {
+      todos = await this.todos(id);
+    } catch (e) {
+      console.warn(`[ai-office] to-dos of ${id} failed: ${e}`);
+    }
+    const s = this.sessions.get(id);
+    if (!s || this.todoSeq.get(id) !== seq) return;
+    if (JSON.stringify(s.todos ?? []) !== JSON.stringify(todos)) this.sessions.patch(id, { todos });
+  }
+
+  /** The one-click button of a to-do. Terminal sessions' git is never touched (they get a request to copy). */
+  async doTodo(id: string, key: TodoItem["key"]): Promise<{ message: string }> {
+    const s = this.session(id);
+    if (this.busy.has(id)) throw new Error("퇴근 준비 중이에요. 잠시 뒤에 다시 해 주세요");
+    this.busy.add(id);
+    let message: string;
+    try {
+      if (key === "reply") {
+        this.unread.delete(id);
+        message = "확인했어요";
+      } else if (key === "notion") {
+        const ids = this.openEntries(id, s.floor).filter((e) => e.status !== "sending").map((e) => e.id);
+        if (!ids.length) message = "보낼 기록이 없어요";
+        else {
+          const r = await this.notion.send(ids);
+          message = r.sent ? `노션에 ${r.sent}건 기록했어요` : r.fallback ? `노션 전송 실패: ${r.fallback}건은 주간업무_전달.md에 남겼어요` : "기록하지 못했어요";
+        }
+      } else {
+        if (!this.place(id).managed) throw new Error("터미널 세션의 git은 오피스가 건드리지 않아요. 요청문을 복사해 claude에게 맡겨 주세요");
+        if (NO_TODOS.has(s.state)) throw new Error("작업이 끝난 뒤에 할 수 있어요");
+        if (key === "commit") {
+          const r = await this.runner.commitNow(id);
+          if (r.blocked?.length) throw new Error(`비밀정보가 감지돼 커밋하지 않았어요: ${r.blocked.join(", ")}`.slice(0, 400));
+          if (r.error) throw new Error(`커밋 실패: ${r.error}`.slice(0, 400));
+          message = r.committed ? "커밋했어요" : "커밋할 변경이 없어요";
+        } else {
+          const r = await this.runner.pushNow(id);
+          if (!r.ok) throw new Error(`${r.conflict ? "충돌로 push를 멈췄어요" : "push 실패"}: ${r.error ?? ""}`.slice(0, 400));
+          message = "push했어요";
+        }
+      }
+    } finally {
+      this.busy.delete(id);
+      await this.refreshTodos(id);
+    }
+    return { message };
   }
 
   private async items(id: string, summarize: boolean): Promise<CheckoutItem[]> {

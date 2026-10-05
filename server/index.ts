@@ -7,6 +7,7 @@
 //   POST /api/sessions             start a claude session from the web { floor, prompt, mode }   (token)
 //   POST /api/sessions/:id/message | /stop | /push                                             (token)
 //   GET  /api/sessions/:id/checkout  clock-out checklist; POST { fix?, force? } fixes and clocks out (token)
+//   POST /api/sessions/:id/todo    { key } button of a to-do over the farmer (token)
 //   GET  /*                        built web UI (web/dist) when present
 import fs from "node:fs";
 import http from "node:http";
@@ -55,7 +56,10 @@ memory.setSessionLookup((id) => sessions.get(id));
 const notion = new Notion({ store, floors, oneshot: { accounts, home: OFFICE_HOME } });
 memory.onSummary = (m) => notion.onSummary(m);
 const checkout = new Checkout({ runner, sessions, store, memory, notion });
-notion.onChange = (v) => broadcast({ type: "notion", notion: v });
+notion.onChange = (v) => {
+  broadcast({ type: "notion", notion: v });
+  for (const s of sessions.list()) todoSoon(s.id, 1_000); // a Notion entry queued / sent
+};
 floors.onChange(() => broadcast({ type: "notion", notion: notion.view() })); // mapping of a new floor
 const notifier = new Notifier({ store, oneshot: { accounts, home: OFFICE_HOME } });
 notifier.onAlert = (a) => broadcast({ type: "alert", alert: a });
@@ -114,6 +118,29 @@ sessions.onChange((s) => {
 });
 floors.onChange((list: FloorView[]) => broadcast({ type: "floors", floors: list }));
 setInterval(() => sessions.tick(), 30_000).unref();
+
+// next things to do over each farmer: recomputed when the state / git state changes, after a turn, and
+// every minute (a terminal user may commit or push by hand)
+const todoTimers = new Map<string, NodeJS.Timeout>();
+function todoSoon(id: string, ms = 400) {
+  clearTimeout(todoTimers.get(id));
+  todoTimers.set(id, setTimeout(() => {
+    todoTimers.delete(id);
+    void checkout.refreshTodos(id);
+  }, ms).unref());
+}
+const todoSig = new Map<string, string>();
+sessions.onChange((s) => {
+  if ("removed" in s) return void todoSig.delete(s.removed);
+  const v = s as SessionView;
+  const sig = `${v.state}|${v.unpushed ?? 0}|${v.shipping ?? ""}|${v.cleaned ?? false}`;
+  if (todoSig.get(v.id) === sig) return;
+  todoSig.set(v.id, sig);
+  todoSoon(v.id);
+});
+setInterval(() => {
+  for (const s of sessions.list()) if (s.state === "done" || s.state === "idle" || s.state === "resting") todoSoon(s.id);
+}, 60_000).unref();
 
 const accountsMessage = (): ServerMessage => ({ type: "accounts", mode: accounts.mode, accounts: accounts.list(sessions.list()) });
 let accountsTimer: NodeJS.Timeout | null = null;
@@ -251,7 +278,10 @@ function processHook(payload: HookEvent, replay = false) {
   } else if (ev === "PostToolUse" || ev === "PostToolUseFailure" || ev === "UserPromptSubmit" || ev === "Stop" || ev === "SessionEnd") {
     notifier.resolve(waitKey);
   }
-  if (ev === "UserPromptSubmit") memory.cancel(s.id); // still working: summarize when it goes quiet
+  if (ev === "UserPromptSubmit") {
+    memory.cancel(s.id); // still working: summarize when it goes quiet
+    checkout.turnStarted(s.id);
+  }
   if (ev === "SessionEnd" && !replay) {
     indexTranscript(s);
     memory.schedule(s, 5_000);
@@ -264,8 +294,13 @@ function processHook(payload: HookEvent, replay = false) {
       indexTranscript(s);
       memory.schedule(s);
     }
-    if (managed) void runner.afterTurn(s.id);
-    else if (s.cwd) void unpushedCount(s.cwd).then((n) => n !== s.unpushed && sessions.patch(s.id, { unpushed: n }));
+    checkout.turnEnded(s.id);
+    // the answer is in: show what to do next once the turn's own commit (web sessions) is made
+    if (managed) void runner.afterTurn(s.id).finally(() => todoSoon(s.id));
+    else {
+      if (s.cwd) void unpushedCount(s.cwd).then((n) => n !== s.unpushed && sessions.patch(s.id, { unpushed: n }));
+      todoSoon(s.id);
+    }
   }
 }
 
@@ -388,6 +423,12 @@ route("GET", "/api/sessions/:id/checkout", false, async (_req, res, [id]) => jso
 route("POST", "/api/sessions/:id/checkout", true, async (req, res, [id]) => {
   const body = JSON.parse((await readBody(req)) || "{}") as { fix?: boolean; force?: boolean };
   json(res, 200, await checkout.run(decodeURIComponent(id), { fix: body.fix === true, force: body.force === true }));
+});
+/** one-click button of a to-do over the farmer: { key: "reply" | "commit" | "push" | "notion" } */
+route("POST", "/api/sessions/:id/todo", true, async (req, res, [id]) => {
+  const { key } = JSON.parse((await readBody(req)) || "{}") as { key?: string };
+  if (key !== "reply" && key !== "commit" && key !== "push" && key !== "notion") return json(res, 400, { error: "key: reply | commit | push | notion" });
+  json(res, 200, await checkout.doTodo(decodeURIComponent(id), key));
 });
 route("GET", "/api/sessions/:id/pr", false, async (_req, res, [id]) => json(res, 200, { pr: await runner.refreshPr(decodeURIComponent(id)) }));
 route("POST", "/api/sessions/:id/pr", true, async (_req, res, [id]) => json(res, 200, { pr: await runner.openPr(decodeURIComponent(id)) }));

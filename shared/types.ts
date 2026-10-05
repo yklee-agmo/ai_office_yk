@@ -70,6 +70,19 @@ export interface SessionView {
   account?: string | null;
   /** Claude Code transcript file (JSONL) of the session */
   transcript?: string | null;
+  /** what the user should do next (read the answer, commit, push, Notion), shown over the farmer */
+  todos?: TodoItem[];
+}
+
+/** One "next thing to do" of a finished turn (server/checkout.ts todos) */
+export interface TodoItem {
+  key: "reply" | "commit" | "push" | "notion";
+  /** one or two lines for the pop-up (answer preview, files, counts ...) */
+  detail: string;
+  /** label of the one-click button (POST /api/sessions/:id/todo { key }); null = the office can't do it */
+  action: string | null;
+  /** terminal sessions: a request to paste into claude instead (copy button) */
+  ask?: string;
 }
 
 /** Long-term memory: one summary of a stretch of a session (docs/SPEC.md 4.4). */

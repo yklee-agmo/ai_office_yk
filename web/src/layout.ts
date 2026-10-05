@@ -4,6 +4,60 @@ import type { Zone } from "../../shared/types.ts";
 import type { Dir, FloorData, FloorSpot } from "./assets.ts";
 
 export type Pt = { x: number; y: number };
+export type Rng = () => number;
+
+export interface RouteOpts {
+  /** randomness: each walk takes a route of its own instead of the one fixed route */
+  rng?: Rng;
+  /** what the other characters still have to walk (each starts at their current position) */
+  others?: Pt[][];
+}
+
+/** routes generated per walk; the pick avoids the others, or is random when nobody else walks */
+const ROUTE_CANDIDATES = 6;
+/** random picks stay within this factor of the shortest candidate (no silly detours) */
+const MAX_DETOUR = 1.5;
+const SAMPLE_STEP = 0.25;
+const BUMP = 0.9;
+
+const pick = <T>(xs: T[], rng: Rng): T => xs[Math.floor(rng() * xs.length) % xs.length];
+
+function polyLength(from: Pt, pts: Pt[]): number {
+  let len = 0;
+  let prev = from;
+  for (const p of pts) {
+    len += Math.hypot(p.x - prev.x, p.y - prev.y);
+    prev = p;
+  }
+  return len;
+}
+
+/** Points every SAMPLE_STEP along a walk: index i ~ where the walker is after i steps (everyone walks at one speed). */
+function sample(pts: Pt[]): Pt[] {
+  const out: Pt[] = pts.length ? [pts[0]] : [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / SAMPLE_STEP);
+    for (let k = 1; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+  }
+  return out;
+}
+
+/** How much a walk runs into the others: bumping into someone at the same moment, a little for sharing their lane. */
+function conflict(walk: Pt[], others: Pt[][]): number {
+  const mine = sample(walk);
+  let score = 0;
+  for (const o of others) {
+    const theirs = sample(o);
+    for (let i = 0; i < mine.length; i++) {
+      const t = theirs[Math.min(i, theirs.length - 1)];
+      if (Math.hypot(mine[i].x - t.x, mine[i].y - t.y) < BUMP) score += 1;
+      else if (theirs.some((q) => Math.hypot(mine[i].x - q.x, mine[i].y - q.y) < BUMP * 0.6)) score += 0.1;
+    }
+  }
+  return score;
+}
 
 /** Facing direction for a movement on the grid (the character faces -Y = "sw"). */
 export function dirOf(dx: number, dy: number): Dir {
@@ -41,6 +95,8 @@ export class Layout {
   private zones: [Zone, [number, number, number, number]][];
   private hubs = new Map<Zone, Pt>();
   private gates: { a: Zone; b: Zone; p: Pt }[] = [];
+  /** standing room nobody sits at: walks may pass through these instead of the hub */
+  private freeSpots: Pt[];
   private farmRows: number[];
   private farmCols: number[];
 
@@ -61,6 +117,7 @@ export class Layout {
     this.supervisePoints = by("farm", "supervise").map(pt);
     this.apprenticePoints = by("farm", "apprentice").map(pt);
     this.wanderPoints = [...by("outdoor", "walk"), ...by("outdoor", "extra")].map(pt);
+    this.freeSpots = [...by(null, "extra"), ...by("outdoor", "walk")].map(pt);
     this.elevator = pt(by("lounge", "enter")[0]);
     const truck = by("outdoor", "truck")[0];
     this.truck = truck ? pt(truck) : null;
@@ -89,33 +146,42 @@ export class Layout {
     return best;
   }
 
-  private zoneRoute(from: Zone, to: Zone): Zone[] {
-    const prev = new Map<Zone, Zone | null>([[from, null]]);
-    const queue: Zone[] = [from];
-    while (queue.length) {
-      const z = queue.shift()!;
-      if (z === to) break;
+  /** Every shortest zone route (the zones form a ring, so opposite corners have two). */
+  private zoneRoutes(from: Zone, to: Zone): Zone[][] {
+    let best: Zone[][] = [];
+    const visit = (route: Zone[]) => {
+      const z = route[route.length - 1];
+      if (best.length && route.length > best[0].length) return;
+      if (z === to) {
+        if (best.length && route.length < best[0].length) best = [];
+        best.push(route);
+        return;
+      }
       for (const g of this.gates) {
         const n = g.a === z ? g.b : g.b === z ? g.a : null;
-        if (n && !prev.has(n)) {
-          prev.set(n, z);
-          queue.push(n);
-        }
+        if (n && !route.includes(n)) visit([...route, n]);
       }
-    }
-    const route: Zone[] = [];
-    for (let z: Zone | null = to; z; z = prev.get(z) ?? null) route.unshift(z);
-    return route;
+    };
+    visit([from]);
+    return best;
+  }
+
+  /** Where a walk passes through a zone: its hub, or (random) one of its free standing spots. */
+  private waypoint(zone: Zone, rng?: Rng): Pt {
+    const hub = this.hubs.get(zone)!;
+    if (!rng || zone === "farm") return hub; // the farm has its own aisle logic
+    const p = pick([hub, ...this.freeSpots.filter((s) => this.zoneAt(s) === zone)], rng);
+    return { x: p.x + (rng() - 0.5) * 0.5, y: p.y + (rng() - 0.5) * 0.5 };
   }
 
   /** Route between two farm points that never crosses a bed: row -> end column -> row. */
-  farmRoute(a: Pt, b: Pt): Pt[] {
+  farmRoute(a: Pt, b: Pt, rng?: Rng): Pt[] {
     const ra = nearest(this.farmRows, a.y);
     const rb = nearest(this.farmRows, b.y);
     const pts: Pt[] = [];
     if (!near(a.y, ra)) pts.push({ x: a.x, y: ra });
     if (ra !== rb) {
-      const col = nearest(this.farmCols, (a.x + b.x) / 2);
+      const col = rng ? pick(this.farmCols, rng) : nearest(this.farmCols, (a.x + b.x) / 2);
       pts.push({ x: col, y: ra }, { x: col, y: rb });
     }
     if (!near(b.y, rb)) pts.push({ x: b.x, y: rb });
@@ -123,26 +189,50 @@ export class Layout {
     return pts;
   }
 
-  /** Waypoints from `from` to `to` (excluding `from`): hubs and fence gaps between zones, aisles in the farm. */
-  pathBetween(from: Pt, to: Pt): Pt[] {
+  /**
+   * Waypoints from `from` to `to` (excluding `from`): hubs and fence gaps between zones, aisles in the farm.
+   * With `rng` the route varies per walk (ring direction, waypoints, farm column): it keeps clear of the
+   * `others` that are walking, and is just random when nobody else is.
+   */
+  pathBetween(from: Pt, to: Pt, opts: RouteOpts = {}): Pt[] {
+    const { rng } = opts;
+    if (!rng) return this.route(from, to);
+    const cands = Array.from({ length: ROUTE_CANDIDATES }, () => this.route(from, to, rng));
+    const lens = cands.map((c) => polyLength(from, c));
+    const shortest = Math.min(...lens);
+    const others = (opts.others ?? []).filter((o) => o.length > 1);
+    if (!others.length) return pick(cands.filter((_, i) => lens[i] <= shortest * MAX_DETOUR + 0.5), rng);
+    let best = cands[0];
+    let bestScore = Infinity;
+    cands.forEach((c, i) => {
+      const score = conflict([from, ...c], others) + (lens[i] - shortest) * 0.3;
+      if (score < bestScore) [best, bestScore] = [c, score];
+    });
+    return best;
+  }
+
+  private route(from: Pt, to: Pt, rng?: Rng): Pt[] {
     const za = this.zoneAt(from);
     const zb = this.zoneAt(to);
     const coarse: Pt[] = [];
     if (za !== zb) {
-      const route = this.zoneRoute(za, zb);
-      coarse.push(this.hubs.get(za)!);
+      const routes = this.zoneRoutes(za, zb);
+      const route = rng ? pick(routes, rng) : routes[0];
+      coarse.push(this.waypoint(za, rng));
       for (let i = 0; i < route.length - 1; i++) {
         const g = this.gates.find((x) =>
           (x.a === route[i] && x.b === route[i + 1]) || (x.b === route[i] && x.a === route[i + 1]))!;
-        coarse.push(g.p, this.hubs.get(route[i + 1])!);
+        coarse.push(g.p, this.waypoint(route[i + 1], rng));
       }
+    } else if (rng && za !== "farm" && rng() < 0.5) {
+      coarse.push(this.waypoint(za, rng)); // a little stroll instead of a beeline
     }
     coarse.push(to);
     const pts: Pt[] = [];
     let prev = from;
     for (const p of coarse) {
       const mid = { x: (prev.x + p.x) / 2, y: (prev.y + p.y) / 2 };
-      if (this.zoneAt(mid) === "farm") pts.push(...this.farmRoute(prev, p));
+      if (this.zoneAt(mid) === "farm") pts.push(...this.farmRoute(prev, p, rng));
       else pts.push(p);
       prev = p;
     }

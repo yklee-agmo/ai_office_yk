@@ -7,6 +7,7 @@ import { LaunchDialog } from "./launch.ts";
 import { NotionCard } from "./notion.ts";
 import { NotifyCard } from "./notify.ts";
 import { SearchBox } from "./search.ts";
+import { TodoLayer } from "./todos.ts";
 import { ViewBar } from "./viewbar.ts";
 import { Office } from "./office.ts";
 import { DetailPanel } from "./panel.ts";
@@ -69,6 +70,11 @@ async function main() {
   });
   const panel = new DetailPanel(document.body, panelApi);
   office.onSelect = (s) => panel.show(s);
+  const todos = new TodoLayer(document.body, {
+    run: (id, key) => api.post(`/api/sessions/${sid(id)}/todo`, { key }),
+    open: (s) => panel.show(s),
+  });
+  app.ticker.add(() => todos.place(office.todoAnchors()));
 
   new SearchBox($("search"), () => office.currentFloor);
   const notionCard = new NotionCard($("notion"), api, () => office.currentFloor);

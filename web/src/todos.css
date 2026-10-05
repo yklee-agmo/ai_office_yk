@@ -1,0 +1,42 @@
+/* Next things to do over a farmer (todos.ts): badges above the head, pop-up with the buttons. */
+.todos { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.td { position: absolute; left: 0; top: 0; pointer-events: none; }
+
+.td-badges { pointer-events: auto; position: absolute; left: 0; bottom: 0; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 2px; padding: 3px 6px 3px 4px; cursor: pointer;
+  background: var(--card); border: 2px solid var(--warn); border-radius: 999px; font: inherit;
+  box-shadow: 0 3px 10px rgba(90, 85, 80, .18); animation: td-bob 1.6s ease-in-out infinite; white-space: nowrap; }
+.td-badges::after { content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: var(--warn); border-bottom: 0; }
+.td.open .td-badges { animation: none; }
+.td-badge { width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: 14px; border-radius: 50%; }
+.td-badge.td-reply { background: #e1ebf8; }
+.td-badge.td-commit { background: #f6efe3; }
+.td-badge.td-push { background: #dff0de; }
+.td-badge.td-notion { background: #efe6d8; }
+.td-count { margin-left: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--bad);
+  color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
+@keyframes td-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+
+.td-pop { pointer-events: auto; position: absolute; left: 0; bottom: 44px; transform: translateX(-50%);
+  width: min(300px, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(90, 85, 80, .2); padding: 10px; font-size: 12px; line-height: 1.5; }
+.td.below .td-pop { bottom: auto; top: 10px; }
+.td-title { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+.td-pop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.td-item { border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px; background: #fff; }
+.td-item.td-reply { border-color: #b9cfee; }
+.td-head { display: flex; align-items: center; gap: 6px; }
+.td-icon { font-size: 15px; }
+.td-detail { color: var(--muted); margin: 3px 0 6px; word-break: break-word; }
+.td-item.td-reply .td-detail { color: var(--ink); }
+.td-ask { font-size: 11px; color: var(--muted); background: #f6efe3; border-radius: 8px; padding: 4px 6px; margin-bottom: 6px; }
+.td-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.td-btn { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+.td-btn:hover:not(:disabled) { background: #f6efe3; }
+.td-btn.primary { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; }
+.td-btn:disabled { opacity: .55; cursor: default; }
+.td-note { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.td-note.bad { color: #c45a5a; }

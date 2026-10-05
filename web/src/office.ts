@@ -214,7 +214,7 @@ export class Office {
       return;
     }
     if (!f) {
-      f = new Farmer(s, this.grid, this.layer, this.overlay, fresh);
+      f = new Farmer(s, this.grid, this.layer, this.overlay, fresh, () => this.walksExcept(f!));
       f.root.on("pointerover", () => (this.hovered = f!));
       f.root.on("pointerout", () => (this.hovered === f ? (this.hovered = null) : null));
       f.root.on("pointertap", () => this.onSelect?.(f!.s));
@@ -228,6 +228,19 @@ export class Office {
     this.sessions.delete(id);
     const f = this.farmers.get(id);
     if (f) f.setSession({ ...f.s, state: "ended" });
+  }
+
+  /** Farmers of this floor with to-dos, and where above their heads the badges go (screen px). */
+  todoAnchors(): { s: SessionView; x: number; y: number }[] {
+    return [...this.farmers.values()].flatMap((f) => {
+      const p = f.todoAnchor();
+      return p ? [{ s: f.s, ...p }] : [];
+    });
+  }
+
+  /** Walks in progress of everyone but `me` (so a new walk can keep clear of them). */
+  private walksExcept(me: Farmer): Pt[][] {
+    return [...this.farmers.values()].flatMap((o) => (o !== me && o.walking ? [o.walking] : []));
   }
 
   count() {

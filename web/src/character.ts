@@ -14,6 +14,11 @@ const SPEED: Record<string, number> = {
 const WALK_MPS = 1.6;
 const DRIVE_MPS = 0.7;
 const LEVEL_UP_MS = 2600;
+/** with to-dos waiting the farmer hops now and then to call the user */
+const CALL_EVERY_MS = 9000;
+const CALL_MS = 1100;
+/** where the to-do badges sit (local px above the feet; the name bubble is at -128) */
+const TODO_Y = -140;
 
 function hex(c: number) {
   return `#${c.toString(16).padStart(6, "0")}`;
@@ -68,7 +73,7 @@ class ApprenticeSprite {
     const goal = this.delivering ? home : this.target;
     if (!this.pathGoal || Math.hypot(goal.x - this.pathGoal.x, goal.y - this.pathGoal.y) > 0.3) {
       this.pathGoal = { ...goal };
-      this.path = grid.pathBetween(this.pos, goal);
+      this.path = grid.pathBetween(this.pos, goal, { rng: Math.random });
     }
     const next = this.path[0];
     if (next) {
@@ -120,6 +125,8 @@ export class Farmer {
   private laneForward = true;
   private wanderUntil = 0;
   private levelUpUntil = 0;
+  /** next "hey, look at me" hop while to-dos wait */
+  private callAt = 0;
   private seenLevelUp: number | null;
   private leaving = false;
   /** restored sessions appear directly on their spot instead of walking out of the elevator */
@@ -133,8 +140,13 @@ export class Farmer {
   /** name tag, bubble and icons: drawn above everything, follows the farmer */
   private hud = new Container();
 
-  constructor(s: SessionView, grid: Layout, layer: Container, overlay: Container, fresh: boolean) {
+  /** what the other farmers on this floor still have to walk */
+  private others: () => Pt[][];
+
+  constructor(s: SessionView, grid: Layout, layer: Container, overlay: Container, fresh: boolean,
+    others: () => Pt[][] = () => []) {
     this.s = s;
+    this.others = others;
     this.grid = grid;
     this.layer = layer;
     this.pos = { ...this.grid.elevator };
@@ -196,6 +208,7 @@ export class Farmer {
   /** New data from the server. */
   setSession(s: SessionView) {
     const levelChanged = s.level !== this.s.level;
+    if (s.todos?.length && !this.s.todos?.length) this.callAt = performance.now() + 300; // new to-dos: hop soon
     this.s = s;
     if (levelChanged) this.renderTag();
     if (s.levelUpAt && s.levelUpAt !== this.seenLevelUp) {
@@ -224,8 +237,21 @@ export class Farmer {
     } else this.goTo(target);
   }
 
+  /** Each walk takes a route of its own: around whoever else is walking, random when nobody is. */
   private goTo(target: Pt) {
-    this.path = this.grid.pathBetween(this.pos, target);
+    this.path = this.grid.pathBetween(this.pos, target, { rng: Math.random, others: this.others() });
+  }
+
+  /** Screen position above the head where the to-do badges go, or null when there is nothing to show. */
+  todoAnchor(): { x: number; y: number } | null {
+    if (this.leaving || this.dead || !this.s.todos?.length) return null;
+    const p = this.root.toGlobal({ x: 0, y: TODO_Y });
+    return { x: p.x, y: p.y };
+  }
+
+  /** The rest of the current walk (from here), or null when standing still. */
+  get walking(): Pt[] | null {
+    return this.path.length ? [{ ...this.pos }, ...this.path] : null;
   }
 
   /** Apprentices work in the farm only: they meet the farmer there, or the farm hub while the farmer is in another zone. */
@@ -277,6 +303,9 @@ export class Farmer {
     if (this.root.alpha < 1 && !this.leaving) this.root.alpha = Math.min(1, this.root.alpha + dt * 1.5);
     const level = this.s.level;
     let act = this.action();
+    const todos = Boolean(this.s.todos?.length);
+    const calling = todos && now >= this.callAt && now < this.callAt + CALL_MS;
+    if (todos && now >= this.callAt + CALL_MS) this.callAt = now + CALL_EVERY_MS;
 
     if (this.path.length) {
       const next = this.path[0];
@@ -298,6 +327,9 @@ export class Farmer {
       if (this.root.alpha <= 0) this.dead = true;
     } else if (now < this.levelUpUntil) {
       this.body.set(farmerSheet(level, "jump"), "jump", this.slot?.dir ?? "sw");
+    } else if (calling) {
+      // to-dos waiting: face the viewer and hop instead of just standing around
+      this.body.set(farmerSheet(level, "jump"), "jump", "sw");
     } else if (act === "drive" && this.slot?.laneEnd) {
       const goal = this.laneForward ? this.slot.laneEnd : this.slot.at;
       const dx = goal.x - this.pos.x;
@@ -312,7 +344,8 @@ export class Farmer {
       }
       this.body.set("farmer_lv3_drive", "drive", this.dir);
     } else if (act === "wander") {
-      if (now > this.wanderUntil) {
+      // with to-dos waiting it stays put (and hops) so the badges hold still for a click
+      if (!todos && now > this.wanderUntil) {
         this.wanderUntil = now + 4000 + Math.random() * 5000;
         const p = this.grid.wanderPoints[Math.floor(Math.random() * this.grid.wanderPoints.length)];
         this.path = [p];

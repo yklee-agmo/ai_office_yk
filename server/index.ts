@@ -461,12 +461,6 @@ route("POST", "/api/sessions/:id/gitpush", true, async (_req, res, [id]) => {
   todoSoon(sid, 0);
   json(res, 200, r);
 });
-/** 웹에서 이어가기: a terminal session continues from the panel (claude --resume on the same folder) */
-route("POST", "/api/sessions/:id/adopt", true, async (req, res, [id]) => {
-  const { mode } = JSON.parse((await readBody(req)) || "{}") as { mode?: PermissionMode };
-  runner.adopt(decodeURIComponent(id), mode ?? "acceptEdits");
-  json(res, 200, { ok: true });
-});
 route("POST", "/api/sessions/:id/switch", true, async (req, res, [id]) => {
   const body = JSON.parse(await readBody(req)) as { account?: string };
   runner.switchAccount(decodeURIComponent(id), body.account ?? "");

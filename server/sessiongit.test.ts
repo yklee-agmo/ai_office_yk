@@ -1,4 +1,4 @@
-// Commit / push from the panel and 웹에서 이어가기, with real git (bare "origin") and no Claude.
+// Commit / push from the panel, with real git (bare "origin") and no Claude.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -104,7 +104,7 @@ test("push of the user's branch never rebases: when the remote is ahead it asks 
   }
 });
 
-test("웹에서 이어가기: a resting terminal session becomes a web session on the same folder", async () => {
+test("the commit card works on a terminal session's own folder", async () => {
   const r = repo();
   try {
     const home = path.join(r.base, "office");
@@ -117,17 +117,8 @@ test("웹에서 이어가기: a resting terminal session becomes a web session o
     const now = Date.now();
     sessions.handle({ session_id: "t1", hook_event_name: "SessionStart", cwd: r.work } as never, now);
     sessions.handle({ session_id: "t1", hook_event_name: "UserPromptSubmit", cwd: r.work } as never, now + 1);
-    assert.throws(() => runner.adopt("t1"), /아직 작업 중/);
     sessions.handle({ session_id: "t1", hook_event_name: "Stop", cwd: r.work } as never, now + 2);
-    runner.adopt("t1", "acceptEdits");
-    const m = runner.meta("t1")!;
-    assert.equal(m.cwd, r.work);
-    assert.equal(m.branch, null);
-    assert.equal(m.mode, "acceptEdits");
-    assert.equal(sessions.get("t1")?.managed, true);
-    assert.throws(() => runner.adopt("t1"), /이미 웹에서/);
 
-    // the panel's commit card works on that folder too
     const sg = new SessionGit({ sessions, runner, store });
     fs.writeFileSync(path.join(r.work, "a.txt"), "from the web");
     const v = await sg.changes("t1");

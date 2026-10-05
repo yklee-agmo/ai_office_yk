@@ -23,8 +23,6 @@ export interface PanelApi {
   checkout?(sessionId: string, body?: { fix?: boolean; force?: boolean }): Promise<CheckoutResult>;
   /** commit / push card (all sessions) */
   commitCard?: CommitApi;
-  /** 웹에서 이어가기: a terminal session continues from the panel */
-  adopt?(sessionId: string, mode: string): Promise<void>;
 }
 
 /** Fields the server may add later; read defensively. */
@@ -151,38 +149,6 @@ export class DetailPanel {
 
   get sessionId(): string | null {
     return this.current ? this.current.id : null;
-  }
-
-  /** 웹에서 이어가기: permission mode + button (the terminal's claude must be closed first) */
-  private adoptRow(): HTMLElement {
-    const row = document.createElement("div");
-    row.className = "dp-foot-row";
-    const err = document.createElement("span");
-    err.className = "dp-err";
-    const sel = document.createElement("select");
-    sel.className = "dp-adopt-mode";
-    for (const [v, label] of [["acceptEdits", "파일 수정만 자동 허용"], ["auto", "자동 판단"], ["bypassPermissions", "모두 허용 (주의)"]]) {
-      sel.append(new Option(label, v));
-    }
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "dp-btn primary";
-    btn.textContent = "웹에서 이어가기";
-    btn.addEventListener("click", async () => {
-      const id = this.sessionId;
-      if (!id || !this.api.adopt) return;
-      if (!confirm("터미널의 claude를 먼저 종료했나요?\n같은 대화를 터미널과 웹에서 동시에 이어가면 기록이 꼬여요.\n이어가면 이 세션에 웹에서 지시를 보낼 수 있어요 (같은 폴더, 지금 브랜치).")) return;
-      btn.disabled = true;
-      err.textContent = "";
-      try {
-        await this.api.adopt(id, sel.value);
-      } catch (e) {
-        err.textContent = `이어가지 못했어요: ${errMsg(e)}`;
-        btn.disabled = false;
-      }
-    });
-    row.append(err, sel, btn);
-    return row;
   }
 
   show(s: SessionView): void {
@@ -325,9 +291,8 @@ export class DetailPanel {
     if (s.managed !== true) {
       const note = document.createElement("div");
       note.className = "dp-note";
-      note.textContent = "터미널에서 실행 중인 세션이에요. 메시지는 터미널에서 보내거나, 웹에서 이어갈 수 있어요.";
+      note.textContent = "터미널에서 실행 중인 세션이에요. 메시지는 터미널에서 보내 주세요.";
       this.foot.appendChild(note);
-      if (this.api.adopt && s.state !== "ended") this.foot.appendChild(this.adoptRow());
       return;
     }
     if (!canSend && !canStop) return;

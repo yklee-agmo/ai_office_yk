@@ -207,27 +207,6 @@ export class Runner {
   private pendingSwitch = new Map<string, string>();
 
   /** Continue a session on another account: managed sessions resume in place, terminal sessions are adopted. */
-  /**
-   * 웹에서 이어가기: take a terminal session over so the panel can send it messages. Same folder, the
-   * user's own branch (no worktree), same Claude conversation (`--resume`). Nothing runs until the
-   * first message. The terminal's claude should be closed first (both would write the same session).
-   */
-  adopt(id: string, mode: PermissionMode = "acceptEdits") {
-    if (!PERMISSION_MODES.includes(mode)) throw new Error("unknown permission mode");
-    if (this.metas.has(id)) throw new Error("이미 웹에서 이어가는 세션이에요");
-    const s = this.sessions.get(id);
-    if (!s?.cwd) throw new Error("세션을 찾을 수 없어요");
-    if (s.state === "working" || s.state === "thinking" || s.state === "waiting") {
-      throw new Error("터미널에서 아직 작업 중이에요. 터미널의 claude를 끝낸 뒤에 이어가 주세요");
-    }
-    const account = s.account && !this.accounts.limitedUntil(s.account) ? s.account : this.accounts.pickAvailable() ?? s.account ?? undefined;
-    const m: ManagedMeta = { id, floor: s.floor, project: s.project, cwd: s.cwd, branch: null, mode, title: s.title ?? "터미널 세션 이어가기", account: account ?? undefined };
-    this.metas.set(id, m);
-    this.store.saveManaged(m);
-    this.sessions.patch(id, { ...this.view(id)!, lastError: null, bubble: "웹에서 이어가요" });
-    return m;
-  }
-
   switchAccount(id: string, account: string) {
     if (this.accounts.limitedUntil(account)) throw new Error(`${account} 계정은 지금 한도예요`);
     if (!this.accounts.dirs().some((a) => a.name === account)) throw new Error("없는 계정이에요");

@@ -67,7 +67,6 @@ async function main() {
       commit: (id, files, message) => api.post(`/api/sessions/${sid(id)}/commit`, { files, message }),
       push: (id) => api.post(`/api/sessions/${sid(id)}/gitpush`),
     },
-    adopt: async (id, mode) => void (await api.post(`/api/sessions/${sid(id)}/adopt`, { mode })),
     checkout: (id, body) => (body ? api.post(`/api/sessions/${sid(id)}/checkout`, body) : api.get(`/api/sessions/${sid(id)}/checkout`)),
   };
   let accountList: AccountView[] = [];

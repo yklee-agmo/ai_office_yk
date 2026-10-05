@@ -65,6 +65,24 @@
     .ntn-entry.sent, .ntn-entry.skipped { opacity: .55; }
     .ntf-to { flex: 1; min-width: 160px; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: #fff; color: var(--ink); }
 
+    /* area counts (top right) */
+    .minimap { position: fixed; top: 12px; right: 16px; z-index: 2; background: var(--card); border: 1px solid var(--line);
+      border-radius: 12px; padding: 6px 8px 8px; box-shadow: 0 2px 8px rgba(90, 85, 80, .08); user-select: none; }
+    .mm-head { font-size: 11px; color: var(--muted); margin: 0 2px 4px; }
+    .mm-head b { color: var(--ink); }
+    .mm-grid { display: grid; grid-template-columns: repeat(2, 64px); gap: 3px; }
+    .mm-cell { position: relative; height: 44px; border-radius: 6px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; opacity: .55; transition: opacity .2s; }
+    .mm-cell.on { opacity: 1; }
+    .mm-num { font-size: 17px; font-weight: 800; line-height: 1; color: #4a4540; }
+    .mm-lab { font-size: 10px; color: #5a5550; margin-top: 3px; white-space: nowrap; }
+    .mm-farm { background: #f1d9a6; }
+    .mm-office { background: #e9c9a0; }
+    .mm-lounge { background: #f7e3cf; }
+    .mm-outdoor { background: #bfe3a8; }
+    .mm-cell.on .mm-num { color: #2f2a26; }
+    @media (max-width: 1180px) { .minimap { top: 64px; } }
+
     /* camera toolbar */
     .viewbar { position: fixed; right: 16px; bottom: 16px; z-index: 4; display: flex; align-items: center; gap: 4px;
       background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 4px 14px rgba(90, 85, 80, .12); }

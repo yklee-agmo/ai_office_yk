@@ -6,6 +6,7 @@ import { FloorBar } from "./floorbar.ts";
 import { LaunchDialog } from "./launch.ts";
 import { NotionCard } from "./notion.ts";
 import { NotifyCard } from "./notify.ts";
+import { Minimap } from "./minimap.ts";
 import { SearchBox } from "./search.ts";
 import { TodoLayer } from "./todos.ts";
 import { ViewBar } from "./viewbar.ts";
@@ -96,7 +97,9 @@ async function main() {
     refresh();
   };
 
+  const minimap = new Minimap(document.body);
   const refresh = () => {
+    minimap.update(sessions(), office.currentFloor);
     const list = sessions().filter((s) => s.state !== "ended");
     const here = list.filter((s) => s.floor === office.currentFloor).length;
     $("count").textContent = `이 층 ${here} · 전체 ${list.length}`;

@@ -13,10 +13,15 @@ Claude Code 세션들을 2.5D 아이소메트릭 농장 오피스의 **농부 �
 ## 실행
 
 ```bash
-npm install
-npm run hooks:install   # Claude Code 전역 설정에 hook 등록 (설정 백업 후, 자기 항목만 추가)
-npm start               # UI 빌드 + 서버 실행 → http://127.0.0.1:4848
+npm run setup   # 패키지 설치 + 이 PC의 Claude 설정에 hook 등록 + 화면 빌드
+npm start       # 서버 실행 → http://127.0.0.1:4848
 ```
+
+> **hook은 git에 들어 있지 않습니다.** hook은 PC마다(계정마다) 있는 Claude 사용자 설정(`~/.claude/settings.json`,
+> 추가 계정은 그 계정 폴더)에 저장되고, 이 저장소의 **절대 경로**를 가리킵니다. 그래서
+> **다른 PC에서 clone했을 때, 폴더를 옮겼을 때** 는 `npm run setup`(또는 `npm run hooks:install`)을 다시 실행하세요.
+> 잊어도 괜찮습니다: 서버가 시작할 때 점검해서, hook이 없거나 예전 폴더를 가리키면 화면 위쪽에 **[지금 설치]** 버튼이 뜹니다.
+> 설치·제거 전에는 설정 파일을 백업하고, 다른 hook은 건드리지 않습니다.
 
 이후 아무 터미널/IDE에서 `claude`를 실행하면 엘리베이터에서 농부가 나옵니다.
 

@@ -31,6 +31,16 @@
       border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 13px; display: none; }
     code { background: #efe6d8; padding: 1px 5px; border-radius: 4px; }
 
+    /* setup banner (hook missing on this PC) */
+    #setup { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; max-width: min(640px, calc(100vw - 32px));
+      background: #fff6e0; border: 1px solid #f2c14e; border-radius: 12px; padding: 10px 14px; font-size: 13px;
+      display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; box-shadow: 0 4px 12px rgba(90, 85, 80, .15); }
+    #setup[hidden] { display: none; }
+    #setup .setup-msg { color: var(--muted); font-size: 12px; flex-basis: 100%; }
+    #setup button { font: inherit; font-weight: 700; border: 1px solid #c98a00; background: #f2c14e; color: #5a4300;
+      border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+    #setup .setup-err { color: #c0504d; font-size: 12px; }
+
     /* elevator panel (floors) */
     .floorbar { position: fixed; top: 64px; left: 16px; z-index: 2; width: 190px; display: flex; flex-direction: column;
       gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px;
@@ -87,6 +97,12 @@
     <div class="card" id="count">세션 0</div>
     <div class="card" id="accounts"></div>
   </header>
+  <div id="setup" hidden>
+    <b>⚠ 이 PC에는 AI Office hook이 설치되지 않았어요.</b>
+    <span class="setup-msg">그래서 터미널에서 실행한 Claude 세션이 오피스에 나타나지 않아요. hook은 git이 아니라 PC(계정)마다의 Claude 설정에 들어가요.</span>
+    <button type="button" id="setup-install">지금 설치</button>
+    <span class="setup-err"></span>
+  </div>
   <div id="tip"></div>
   <div id="empty">아직 세션이 없어요. 터미널에서 <code>claude</code>를 실행하면 엘리베이터에서 농부가 나옵니다.</div>
   <script type="module" src="/src/main.ts"></script>

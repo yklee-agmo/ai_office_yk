@@ -8,6 +8,7 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "setup": "npm install && node scripts/hooks.mjs install && npm run build",
     "server": "node server/index.ts",
     "web": "vite",
     "dev": "node scripts/dev.mjs",

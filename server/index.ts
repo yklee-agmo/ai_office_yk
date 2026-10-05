@@ -17,6 +17,7 @@ import { Floors } from "./floors.ts";
 import type { Resolver } from "./floors.ts";
 import { gitInfo, projectKey, unpushedCount } from "./gitops.ts";
 import { Runner } from "./runner.ts";
+import { hookStatus, installHooks } from "./setup.ts";
 import type { PermissionMode } from "./runner.ts";
 import { Guard } from "./security.ts";
 import { Sessions } from "./sessions.ts";
@@ -208,6 +209,14 @@ route("POST", "/api/sessions/:id/switch", true, async (req, res, [id]) => {
   pushAccounts();
   json(res, 200, { ok: true });
 });
+route("GET", "/api/setup", false, async (_req, res) => {
+  const hooks = await hookStatus(accounts);
+  json(res, 200, { ok: hooks.every((h) => h.ok), hooks });
+});
+route("POST", "/api/setup/hooks", true, async (_req, res) => {
+  const hooks = await installHooks(accounts);
+  json(res, 200, { ok: hooks.every((h) => h.ok), hooks });
+});
 route("GET", "/api/accounts", false, (_req, res) => json(res, 200, accountsMessage()));
 route("POST", "/api/accounts/mode", true, async (req, res) => {
   const body = JSON.parse(await readBody(req)) as { mode?: SwitchMode };
@@ -239,6 +248,11 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions, ${floors.list().length} floors)`);
+  void hookStatus(accounts).then((hooks) => {
+    for (const h of hooks.filter((x) => !x.ok)) {
+      console.warn(`[ai-office] hook missing for account "${h.account}" (${h.file}) - sessions will not appear. Run: npm run hooks:install (or use the button in the UI)`);
+    }
+  });
 });
 
 export { accounts, floors, guard, json, readBody, runner, sessions, store };

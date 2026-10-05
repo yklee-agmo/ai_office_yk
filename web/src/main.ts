@@ -94,6 +94,28 @@ async function main() {
     panel.update(s);
   };
 
+  // hook missing on this PC (fresh clone, another PC, moved folder) -> banner with an install button
+  const checkSetup = async () => {
+    const st = await api.get<{ ok: boolean; hooks: { account: string; stale: number }[] }>("/api/setup").catch(() => null);
+    $("setup").hidden = !st || st.ok;
+    if (st && !st.ok && st.hooks.some((h) => h.stale)) {
+      $("setup").querySelector("b")!.textContent = "⚠ AI Office hook이 예전 폴더를 가리키고 있어요.";
+    }
+  };
+  $("setup-install").addEventListener("click", async () => {
+    const btn = $("setup-install") as HTMLButtonElement;
+    btn.disabled = true;
+    try {
+      await api.post("/api/setup/hooks");
+      await checkSetup();
+    } catch (e) {
+      $("setup").querySelector(".setup-err")!.textContent = `설치 실패: ${e instanceof Error ? e.message : e}`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  void checkSetup();
+
   const es = new EventSource("/api/events");
   es.onopen = () => {
     $("conn").classList.add("on");

@@ -1,31 +1,36 @@
 #!/usr/bin/env node
-// Register / remove the AI Office hook in Claude Code's user settings.
-//   node scripts/hooks.mjs install | uninstall | status [--settings <path>]
+// Register / remove the AI Office hook in Claude Code's user settings (one per PC and per account).
+//   node scripts/hooks.mjs install | uninstall | status [--json] [--settings <path>]
 // Settings file: $CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json.
-// A timestamped backup is written before every change. Only entries pointing at server/hook.mjs are touched.
+// The hook command holds the absolute path of THIS checkout, so run `install` again on every PC
+// and after moving the folder (`npm run setup` does it). Entries pointing at an older checkout
+// (any ".../server/hook.mjs") are recognised as ours and replaced.
+// A timestamped backup is written before every change; other hooks are left alone.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const HOOK = path.join(ROOT, "server", "hook.mjs").replaceAll("\\", "/");
+export const HOOK = path.join(ROOT, "server", "hook.mjs").replaceAll("\\", "/");
 const MARK = "ai-office";
-const EVENTS = [
+export const EVENTS = [
   "SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
   "PermissionRequest", "Notification", "SubagentStart", "SubagentStop", "Stop", "StopFailure",
 ];
 // tool / agent events take a matcher; "*" matches everything
 const WITH_MATCHER = new Set(["PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "SubagentStart", "SubagentStop"]);
 
-const args = process.argv.slice(2);
-const cmd = args[0] ?? "status";
-const i = args.indexOf("--settings");
-const configDir = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude");
-const file = i >= 0 ? args[i + 1] : path.join(configDir, "settings.json");
+/** settings.json of the current account (CLAUDE_CONFIG_DIR) */
+export function settingsFile(configDir = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude")) {
+  return path.join(configDir, "settings.json");
+}
 
-const read = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8") || "{}") : {});
-const isOurs = (h) => typeof h?.command === "string" && h.command.includes(HOOK) || h?.[MARK] === true;
+const read = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8") || "{}") : {});
+/** any AI Office hook, including ones left by an older checkout path */
+const isOurs = (h) => typeof h?.command === "string" && /node\s+"?[^"]*server\/hook\.mjs"?\s*$/.test(h.command.replaceAll("\\", "/"));
+const isCurrent = (h) => isOurs(h) && h.command.replaceAll("\\", "/").includes(HOOK);
+const entries = (settings) => Object.values(settings.hooks ?? {}).flat().flatMap((g) => g.hooks ?? []);
 
 function strip(settings) {
   const hooks = settings.hooks ?? {};
@@ -40,38 +45,60 @@ function strip(settings) {
   return settings;
 }
 
-function write(settings) {
+function write(file, settings) {
+  let backup = null;
   if (fs.existsSync(file)) {
-    const backup = `${file}.bak-${MARK}-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+    backup = `${file}.bak-${MARK}-${new Date().toISOString().replace(/[:.]/g, "-")}`;
     fs.copyFileSync(file, backup);
-    console.log(`backup: ${backup}`);
   } else fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
+  return backup;
 }
 
-function count(settings) {
-  return Object.values(settings.hooks ?? {}).flat().flatMap((g) => g.hooks ?? []).filter(isOurs).length;
+/** ok = every event points at this checkout's hook */
+export function status(file = settingsFile()) {
+  const all = entries(read(file));
+  const ours = all.filter(isOurs).length;
+  const current = all.filter(isCurrent).length;
+  return { file, hook: HOOK, ours, current, stale: ours - current, ok: current >= EVENTS.length && ours === current };
 }
 
-if (cmd === "install") {
-  const settings = strip(read());
+export function install(file = settingsFile()) {
+  const settings = strip(read(file));
   settings.hooks ??= {};
   for (const ev of EVENTS) {
     const entry = { hooks: [{ type: "command", command: `node "${HOOK}"`, timeout: 5, async: true }] };
     if (WITH_MATCHER.has(ev)) entry.matcher = "*";
     (settings.hooks[ev] ??= []).push(entry);
   }
-  write(settings);
-  console.log(`installed AI Office hook for ${EVENTS.length} events in ${file}`);
-} else if (cmd === "uninstall") {
-  const settings = read();
-  const n = count(settings);
-  if (n === 0) console.log(`nothing to remove in ${file}`);
-  else {
-    write(strip(settings));
-    console.log(`removed ${n} AI Office hook entries from ${file}`);
+  return { backup: write(file, settings), ...status(file) };
+}
+
+export function uninstall(file = settingsFile()) {
+  const settings = read(file);
+  const n = entries(settings).filter(isOurs).length;
+  if (n === 0) return { removed: 0, backup: null };
+  return { removed: n, backup: write(file, strip(settings)) };
+}
+
+if (import.meta.url === pathToFileURL(path.resolve(process.argv[1] ?? "")).href) {
+  const args = process.argv.slice(2);
+  const cmd = args[0] ?? "status";
+  const i = args.indexOf("--settings");
+  const file = i >= 0 ? args[i + 1] : settingsFile();
+  if (cmd === "install") {
+    const r = install(file);
+    if (r.backup) console.log(`backup: ${r.backup}`);
+    console.log(`installed AI Office hook for ${EVENTS.length} events in ${file}`);
+  } else if (cmd === "uninstall") {
+    const r = uninstall(file);
+    if (r.backup) console.log(`backup: ${r.backup}`);
+    console.log(r.removed ? `removed ${r.removed} AI Office hook entries from ${file}` : `nothing to remove in ${file}`);
+  } else {
+    const s = status(file);
+    if (args.includes("--json")) console.log(JSON.stringify(s));
+    else if (s.ok) console.log(`${file}: AI Office hook installed (${s.current} events) -> ${s.hook}`);
+    else if (s.ours) console.log(`${file}: AI Office hook points to another folder (${s.stale} stale entries) - run: npm run hooks:install`);
+    else console.log(`${file}: AI Office hook not installed - run: npm run hooks:install`);
   }
-} else {
-  const n = count(read());
-  console.log(`${file}: ${n ? `AI Office hook installed (${n} events)` : "AI Office hook not installed"}`);
 }

@@ -1,0 +1,31 @@
+{
+  "pixelsPerMeter": 90.5097,
+  "camera": { "elevationDeg": 30, "azimuthDeg": 45, "distance": 20 },
+  "directions": { "sw": 0, "se": 90, "ne": 180, "nw": 270 },
+  "sprites": [
+    {
+      "name": "tile_grass",
+      "include": ["Tile_Grass"],
+      "anchorWorld": [0, 0, 0],
+      "size": [128, 96],
+      "anchorPx": [64, 40]
+    },
+    {
+      "name": "tile_soil",
+      "include": ["Tile_Soil", "Tile_Soil_Ridge0", "Tile_Soil_Ridge1", "Tile_Soil_Ridge2"],
+      "anchorWorld": [1, 0, 0],
+      "size": [128, 96],
+      "anchorPx": [64, 40]
+    },
+    {
+      "name": "farmer_lv1",
+      "include": ["Farmer"],
+      "rotate": "Farmer",
+      "anchorObject": "Farmer",
+      "size": [128, 128],
+      "anchorPx": [64, 112],
+      "directions": ["sw", "se", "ne", "nw"],
+      "anims": { "idle": [1, 48, 4], "walk": [101, 124, 6] }
+    }
+  ]
+}

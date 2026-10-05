@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprite Preview</title>
+<style>
+  body { margin: 0; background: #f7f3ea; font-family: sans-serif; color: #5a5550; }
+  header { padding: 12px 16px; font-size: 14px; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@8/dist/pixi.min.js"></script>
+</head>
+<body>
+<header>A0 스프라이트 미리보기 — 타일 128×64 다이아몬드, 캐릭터 기준점 = 발 위치</header>
+<script>
+(async () => {
+  const app = new PIXI.Application();
+  await app.init({ width: 960, height: 560, background: "#f7f3ea", antialias: false });
+  document.body.appendChild(app.canvas);
+
+  const [grass, soil, farmer] = await Promise.all(
+    ["tile_grass", "tile_soil", "farmer_lv1"].map((n) => PIXI.Assets.load(`./${n}.json`))
+  );
+  const TW = 128, TH = 64, origin = { x: 480, y: 120 };
+  const iso = (gx, gy) => ({ x: origin.x + (gx - gy) * TW / 2, y: origin.y + (gx + gy) * TH / 2 });
+
+  const world = new PIXI.Container();
+  world.sortableChildren = true;
+  app.stage.addChild(world);
+
+  for (let gx = 0; gx < 6; gx++) for (let gy = 0; gy < 6; gy++) {
+    const sheet = gx >= 3 ? soil : grass;
+    const s = new PIXI.Sprite(Object.values(sheet.textures)[0]);
+    const p = iso(gx, gy);
+    s.anchor.set(0.5, 40 / 96); s.position.set(p.x, p.y); s.zIndex = gx + gy;
+    world.addChild(s);
+  }
+
+  const dirs = ["sw", "se", "ne", "nw"];
+  dirs.forEach((d, i) => {
+    const anim = i % 2 ? "walk" : "idle";
+    const a = new PIXI.AnimatedSprite(farmer.animations[`farmer_lv1_${anim}_${d}`]);
+    a.anchor.set(0.5, 112 / 128);
+    const p = iso(1 + i, 2 + (i % 2));
+    a.position.set(p.x, p.y); a.zIndex = 100 + i;
+    a.animationSpeed = anim === "walk" ? 0.15 : 0.06; a.play();
+    world.addChild(a);
+  });
+})();
+</script>
+</body>
+</html>

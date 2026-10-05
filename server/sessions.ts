@@ -1,5 +1,6 @@
 // Session state machine: Claude Code hook events -> SessionView (state, zone, level, apprentices).
 import path from "node:path";
+import { pathKey } from "./floors.ts";
 import { levelOf, ZONE_OF_STATE } from "../shared/types.ts";
 import type { Apprentice, ApprenticeKind, SessionState, SessionView } from "../shared/types.ts";
 
@@ -96,7 +97,7 @@ export class Sessions {
     const cwd = p.cwd ?? "";
     const s: SessionView = {
       id: p.session_id, name: pick[0], roman: pick[1], color,
-      project: cwd ? path.basename(cwd) : "unknown", cwd,
+      project: cwd ? path.basename(cwd) : "unknown", cwd, floor: cwd ? pathKey(cwd) : "",
       state: "idle", zone: "outdoor", level: 1, activeMs: 0, toolCalls: 0,
       tool: null, bubble: null, apprentices: [], startedAt: now, updatedAt: now, levelUpAt: null,
     };
@@ -135,6 +136,7 @@ export class Sessions {
     if (p.cwd && !s.cwd) {
       s.cwd = p.cwd;
       s.project = path.basename(p.cwd);
+      s.floor = pathKey(p.cwd);
     }
     const fromSubagent = Boolean(p.agent_id);
 
@@ -207,6 +209,11 @@ export class Sessions {
         }
         break;
       case "SessionEnd":
+        if (s.managed) {
+          // web-launched sessions run one `claude -p` per message: the process ending is just a finished turn
+          if (s.state !== "resting") this.setState(s, "done", now);
+          break;
+        }
         this.setState(s, "ended", now);
         s.bubble = null;
         s.apprentices = [];
@@ -219,6 +226,28 @@ export class Sessions {
     this.refreshLevel(s, now);
     this.emit(s);
     return s;
+  }
+
+  get(id: string): SessionView | undefined {
+    return this.map.get(id);
+  }
+
+  /** Create a session before its first hook arrives (web-launched sessions need their name for the branch). */
+  ensure(id: string, cwd: string, now = Date.now()): SessionView {
+    let s = this.map.get(id);
+    if (!s) {
+      s = this.create({ hook_event_name: "SessionStart", session_id: id, cwd }, now);
+      this.emit(s);
+    }
+    return s;
+  }
+
+  /** Apply a change made outside the hook flow (floor resolved, git state, managed flag ...). */
+  patch(id: string, change: Partial<SessionView>) {
+    const s = this.map.get(id);
+    if (!s) return;
+    Object.assign(s, change);
+    this.emit(s);
   }
 
   /** The matching (or oldest) working apprentice walks back with the harvest basket, then leaves. */

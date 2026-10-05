@@ -35,6 +35,8 @@ export class Layout {
   readonly apprenticePoints: Pt[];
   readonly wanderPoints: Pt[];
   readonly elevator: Pt;
+  /** where the shipping truck waits (push = ship the harvest) */
+  readonly truck: Pt | null;
   private g: FloorData["grid"];
   private zones: [Zone, [number, number, number, number]][];
   private hubs = new Map<Zone, Pt>();
@@ -60,6 +62,8 @@ export class Layout {
     this.apprenticePoints = by("farm", "apprentice").map(pt);
     this.wanderPoints = [...by("outdoor", "walk"), ...by("outdoor", "extra")].map(pt);
     this.elevator = pt(by("lounge", "enter")[0]);
+    const truck = by("outdoor", "truck")[0];
+    this.truck = truck ? pt(truck) : null;
     this.slots = this.buildSlots(spots, by);
   }
 

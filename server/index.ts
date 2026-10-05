@@ -1,16 +1,26 @@
 // Office Node server: receives Claude Code hook events, keeps session state, streams it to the web UI.
-//   POST /api/hook     hook payload (from server/hook.mjs)
-//   GET  /api/events   Server-Sent Events: snapshot + updates
-//   GET  /api/sessions current sessions (JSON)
-//   GET  /*            built web UI (web/dist) when present
+//   POST /api/hook                 hook payload (from server/hook.mjs; browsers are rejected)
+//   GET  /api/events               Server-Sent Events: snapshot + updates
+//   GET  /api/sessions | /api/floors | /api/health
+//   GET  /api/token                per-start token for write requests (same-origin pages only)
+//   GET  /api/sessions/:id/events  recent hook events (detail panel timeline)
+//   POST /api/sessions             start a claude session from the web { floor, prompt, mode }   (token)
+//   POST /api/sessions/:id/message | /stop | /push                                             (token)
+//   GET  /*                        built web UI (web/dist) when present
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ServerMessage, SessionView } from "../shared/types.ts";
+import type { FloorView, ServerMessage, SessionView } from "../shared/types.ts";
+import { Floors } from "./floors.ts";
+import type { Resolver } from "./floors.ts";
+import { gitInfo, projectKey, unpushedCount } from "./gitops.ts";
+import { Runner } from "./runner.ts";
+import type { PermissionMode } from "./runner.ts";
+import { Guard } from "./security.ts";
 import { Sessions } from "./sessions.ts";
 import type { HookPayload } from "./sessions.ts";
-import { Store } from "./store.ts";
+import { OFFICE_HOME, Store } from "./store.ts";
 
 export const PORT = Number(process.env.AI_OFFICE_PORT ?? 4848);
 const HOST = process.env.AI_OFFICE_HOST ?? "127.0.0.1";
@@ -20,6 +30,15 @@ const MAX_BODY = 1_000_000;
 
 const store = new Store();
 const sessions = new Sessions(store.restore());
+/** project = git repo (same remote on any PC = same floor), else the folder */
+const gitResolver: Resolver = async (cwd) => {
+  const info = await gitInfo(cwd);
+  const root = info?.root ?? cwd;
+  return { key: projectKey(info, cwd), name: path.basename(root) || root, root };
+};
+const floors = new Floors(store, gitResolver);
+const guard = new Guard(PORT, OFFICE_HOME);
+const runner = new Runner({ floors, sessions, store, home: OFFICE_HOME });
 const clients = new Set<http.ServerResponse>();
 
 function broadcast(msg: ServerMessage) {
@@ -36,7 +55,17 @@ sessions.onChange((s) => {
     broadcast({ type: "session", session: s as SessionView });
   }
 });
+floors.onChange((list: FloorView[]) => broadcast({ type: "floors", floors: list }));
 setInterval(() => sessions.tick(), 30_000).unref();
+
+/** Put the session on its project's floor once the project of its cwd is known. */
+async function placeOnFloor(id: string, cwd: string) {
+  if (runner.meta(id)) return; // web-launched sessions already know their floor
+  const { floor } = await floors.resolve(cwd);
+  const s = sessions.get(id);
+  if (s && (s.floor !== floor.key || s.project !== floor.name)) sessions.patch(id, { floor: floor.key, project: floor.name });
+}
+for (const s of sessions.list()) if (s.cwd) void placeOnFloor(s.id, s.cwd);
 
 function readBody(req: http.IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -52,6 +81,11 @@ function readBody(req: http.IncomingMessage): Promise<string> {
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
+}
+
+function json(res: http.ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
 }
 
 const MIME: Record<string, string> = {
@@ -72,48 +106,89 @@ function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) {
   fs.createReadStream(file).pipe(res);
 }
 
+type Handler = (req: http.IncomingMessage, res: http.ServerResponse, params: string[]) => Promise<void> | void;
+/** [method, path pattern, needs token, handler]; ":id" segments become params */
+const routes: [string, RegExp, boolean, Handler][] = [];
+export function route(method: string, pattern: string, write: boolean, handler: Handler) {
+  routes.push([method, new RegExp(`^${pattern.replace(/:[a-z]+/g, "([^/]+)")}$`), write, handler]);
+}
+
+route("POST", "/api/hook", false, async (req, res) => {
+  if (guard.isBrowser(req)) return json(res, 403, { error: "hook endpoint is for Claude Code only" });
+  const payload = JSON.parse(await readBody(req)) as HookPayload;
+  res.writeHead(204).end();
+  const now = Date.now();
+  if (payload?.session_id && payload.hook_event_name) {
+    store.logEvent(payload.session_id, payload.hook_event_name, payload.tool_name ?? null, payload.cwd ?? null, now);
+    const s = sessions.handle(payload, now);
+    if (!s) return;
+    const managed = runner.view(s.id);
+    if (managed && (s.floor !== managed.floor || !s.managed)) sessions.patch(s.id, managed);
+    else if (payload.cwd && (payload.hook_event_name === "SessionStart" || !floors.get(s.floor))) {
+      void placeOnFloor(s.id, payload.cwd);
+    }
+    if (payload.hook_event_name === "Stop") {
+      if (managed) void runner.afterTurn(s.id);
+      else if (s.cwd) void unpushedCount(s.cwd).then((n) => n !== s.unpushed && sessions.patch(s.id, { unpushed: n }));
+    }
+  }
+});
+
+route("GET", "/api/events", false, (req, res) => {
+  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+  const hello: ServerMessage = { type: "snapshot", sessions: sessions.list(), floors: floors.list() };
+  res.write(`data: ${JSON.stringify(hello)}\n\n`);
+  clients.add(res);
+  const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
+  req.on("close", () => {
+    clearInterval(ping);
+    clients.delete(res);
+  });
+});
+route("GET", "/api/sessions", false, (_req, res) => json(res, 200, sessions.list()));
+route("GET", "/api/floors", false, (_req, res) => json(res, 200, floors.list()));
+route("GET", "/api/health", false, (_req, res) => json(res, 200, { ok: true, sessions: sessions.list().length }));
+route("GET", "/api/token", false, (_req, res) => json(res, 200, { token: guard.token }));
+route("POST", "/api/sessions", true, async (req, res) => {
+  const body = JSON.parse(await readBody(req)) as { floor?: string; prompt?: string; mode?: PermissionMode };
+  const m = await runner.launch({ floor: body.floor ?? "", prompt: body.prompt ?? "", mode: body.mode ?? "auto" });
+  json(res, 200, { id: m.id, branch: m.branch, cwd: m.cwd });
+});
+route("POST", "/api/sessions/:id/message", true, async (req, res, [id]) => {
+  const body = JSON.parse(await readBody(req)) as { text?: string };
+  await runner.send(decodeURIComponent(id), body.text ?? "");
+  json(res, 200, { ok: true });
+});
+route("POST", "/api/sessions/:id/stop", true, (_req, res, [id]) => {
+  runner.stop(decodeURIComponent(id));
+  json(res, 200, { ok: true });
+});
+route("POST", "/api/sessions/:id/push", true, async (_req, res, [id]) => {
+  json(res, 200, await runner.pushNow(decodeURIComponent(id)));
+});
+route("GET", "/api/sessions/:id/events", false, (_req, res, [id]) => json(res, 200, store.events(decodeURIComponent(id))));
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   try {
-    if (req.method === "POST" && url.pathname === "/api/hook") {
-      const payload = JSON.parse(await readBody(req)) as HookPayload;
-      res.writeHead(204).end();
-      const now = Date.now();
-      if (payload?.session_id && payload.hook_event_name) {
-        store.logEvent(payload.session_id, payload.hook_event_name, payload.tool_name ?? null, payload.cwd ?? null, now);
-        sessions.handle(payload, now);
-      }
-      return;
+    for (const [method, re, write, handler] of routes) {
+      const m = req.method === method ? re.exec(url.pathname) : null;
+      if (!m) continue;
+      if (write && !guard.canWrite(req)) return json(res, 403, { error: "forbidden" });
+      if (!write && method === "GET" && !guard.canRead(req)) return json(res, 403, { error: "forbidden" });
+      return await handler(req, res, m.slice(1));
     }
-    if (req.method === "GET" && url.pathname === "/api/events") {
-      res.writeHead(200, {
-        "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive",
-      });
-      res.write(`data: ${JSON.stringify({ type: "snapshot", sessions: sessions.list() } satisfies ServerMessage)}\n\n`);
-      clients.add(res);
-      const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
-      req.on("close", () => {
-        clearInterval(ping);
-        clients.delete(res);
-      });
-      return;
-    }
-    if (req.method === "GET" && url.pathname === "/api/sessions") {
-      res.writeHead(200, { "content-type": "application/json" });
-      return void res.end(JSON.stringify(sessions.list()));
-    }
-    if (req.method === "GET" && url.pathname === "/api/health") {
-      res.writeHead(200, { "content-type": "application/json" });
-      return void res.end(JSON.stringify({ ok: true, sessions: sessions.list().length }));
-    }
+    if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "not found" });
     if (req.method === "GET") return serveStatic(req, res);
     res.writeHead(404).end();
   } catch (err) {
-    if (!res.headersSent) res.writeHead(400, { "content-type": "text/plain" });
-    res.end(String(err instanceof Error ? err.message : err));
+    if (!res.headersSent) json(res, 400, { error: String(err instanceof Error ? err.message : err) });
+    else res.end();
   }
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions restored)`);
+  console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions, ${floors.list().length} floors)`);
 });
+
+export { floors, guard, json, readBody, runner, sessions, store };

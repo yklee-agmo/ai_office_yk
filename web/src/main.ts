@@ -1,9 +1,37 @@
 import { Application } from "pixi.js";
-import type { ServerMessage } from "../../shared/types.ts";
+import type { FloorView, ServerMessage, SessionView } from "../../shared/types.ts";
 import { loadArt } from "./assets.ts";
+import { FloorBar } from "./floorbar.ts";
+import { LaunchDialog } from "./launch.ts";
 import { Office } from "./office.ts";
+import { DetailPanel } from "./panel.ts";
+import type { PanelApi } from "./panel.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
+
+/** API client: reads are plain fetches, writes carry the per-start token (see server/security.ts). */
+export class Api {
+  private token: string | null = null;
+  async ensureToken() {
+    if (!this.token) this.token = ((await (await fetch("/api/token")).json()) as { token: string }).token;
+    return this.token;
+  }
+  async get<T>(url: string): Promise<T> {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+    return (await r.json()) as T;
+  }
+  async post<T>(url: string, body: unknown = {}): Promise<T> {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-office-token": await this.ensureToken() },
+      body: JSON.stringify(body),
+    });
+    const data = (await r.json().catch(() => ({}))) as T & { error?: string };
+    if (!r.ok) throw new Error(data.error ?? `${r.status}`);
+    return data;
+  }
+}
 
 async function main() {
   const app = new Application();
@@ -11,37 +39,81 @@ async function main() {
     resolution: window.devicePixelRatio || 1 });
   $("app").appendChild(app.canvas);
 
+  const api = new Api();
   const art = await loadArt();
   const office = new Office(app, art, $("tip"));
   app.stage.addChild(office.world);
   office.enableCamera(art.floor.base.w, art.floor.base.h);
 
-  const updateCount = () => {
-    const n = office.count();
-    $("count").textContent = `세션 ${n}`;
-    $("empty").style.display = n ? "none" : "block";
+  const sid = (id: string) => encodeURIComponent(id);
+  const panelApi: PanelApi = {
+    fetchEvents: (id) => api.get(`/api/sessions/${sid(id)}/events`),
+    sendMessage: async (id, text) => void (await api.post(`/api/sessions/${sid(id)}/message`, { text })),
+    stop: async (id) => void (await api.post(`/api/sessions/${sid(id)}/stop`)),
+    push: async (id) => void (await api.post(`/api/sessions/${sid(id)}/push`)),
+  };
+  const panel = new DetailPanel(document.body, panelApi);
+  office.onSelect = (s) => panel.show(s);
+
+  const bar = new FloorBar(document.body);
+  const launch = new LaunchDialog(document.body);
+  bar.onNew = (f) => launch.open(f);
+  launch.onSubmit = async (req) => void (await api.post("/api/sessions", req));
+  let floors: FloorView[] = [];
+  const sessions = () => office.all();
+  bar.onPick = (f) => {
+    office.setFloor(f);
+    panel.hide();
+    refresh();
   };
 
-  const connect = () => {
-    const es = new EventSource("/api/events");
-    es.onopen = () => {
-      $("conn").classList.add("on");
-      $("conn-text").textContent = "연결됨";
-    };
-    es.onerror = () => {
-      $("conn").classList.remove("on");
-      $("conn-text").textContent = "서버 연결 끊김 (재시도 중)";
-    };
-    es.onmessage = (e) => {
-      const msg = JSON.parse(e.data) as ServerMessage;
-      if (msg.type === "snapshot") office.snapshot(msg.sessions);
-      else if (msg.type === "session") office.upsert(msg.session);
-      else if (msg.type === "removed") office.remove(msg.id);
-      updateCount();
-    };
+  const refresh = () => {
+    const list = sessions().filter((s) => s.state !== "ended");
+    const here = list.filter((s) => s.floor === office.currentFloor).length;
+    $("count").textContent = `이 층 ${here} · 전체 ${list.length}`;
+    $("empty").style.display = list.length ? "none" : "block";
+    bar.render(floors, sessions());
   };
-  connect();
-  updateCount();
+
+  const choose = () => {
+    if (office.currentFloor && floors.some((f) => f.key === office.currentFloor)) return;
+    const f = bar.initialFloor(floors, sessions());
+    bar.pick(f);
+    office.setFloor(f);
+  };
+
+  const onSession = (s: SessionView) => {
+    office.upsert(s);
+    panel.update(s);
+  };
+
+  const es = new EventSource("/api/events");
+  es.onopen = () => {
+    $("conn").classList.add("on");
+    $("conn-text").textContent = "연결됨";
+  };
+  es.onerror = () => {
+    $("conn").classList.remove("on");
+    $("conn-text").textContent = "서버 연결 끊김 (재시도 중)";
+  };
+  es.onmessage = (e) => {
+    const msg = JSON.parse(e.data) as ServerMessage;
+    if (msg.type === "snapshot") {
+      floors = msg.floors;
+      office.snapshot(msg.sessions);
+      choose();
+      for (const s of msg.sessions) panel.update(s);
+    } else if (msg.type === "floors") {
+      floors = msg.floors;
+      choose();
+    } else if (msg.type === "session") onSession(msg.session);
+    else if (msg.type === "removed") {
+      office.remove(msg.id);
+      if (panel.sessionId === msg.id) panel.hide();
+    }
+    refresh();
+  };
+  refresh();
 }
 
 main().catch((err) => {

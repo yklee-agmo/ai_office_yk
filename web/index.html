@@ -30,6 +30,53 @@
     #empty { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2; background: var(--card);
       border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 13px; display: none; }
     code { background: #efe6d8; padding: 1px 5px; border-radius: 4px; }
+
+    /* elevator panel (floors) */
+    .floorbar { position: fixed; top: 64px; left: 16px; z-index: 2; width: 190px; display: flex; flex-direction: column;
+      gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px;
+      box-shadow: 0 2px 8px rgba(90, 85, 80, .08); max-height: calc(100vh - 90px); overflow: auto; }
+    .floorbar-title { font-size: 12px; color: var(--muted); font-weight: 700; padding: 0 2px 2px; }
+    .floorbar-empty { font-size: 12px; color: var(--muted); padding: 4px 2px; }
+    .floor { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 6px; text-align: left;
+      border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 8px; cursor: pointer;
+      font: inherit; font-size: 12px; color: var(--ink); }
+    .floor:hover { border-color: #c9b6e4; }
+    .floor.on { background: #f3ecdd; border-color: #d9746a; }
+    .floor .num { font-weight: 800; color: #d9746a; }
+    .floor .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .floor .meta { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .floor .meta.busy { color: #4f9a4c; }
+    .floor .meta.warn { color: #c98a00; font-weight: 700; }
+    .floor-new { margin-top: 4px; border: 1px dashed #8ccb8a; background: #f2f9ef; color: #3f7a3c; border-radius: 10px;
+      padding: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .floor-new:hover { background: #e6f4e2; }
+
+    /* new task dialog */
+    dialog.launch { border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(520px, calc(100vw - 32px));
+      background: var(--card); color: var(--ink); box-shadow: 0 12px 40px rgba(90, 85, 80, .25); }
+    dialog.launch::backdrop { background: rgba(90, 85, 80, .25); }
+    dialog.launch form { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+    dialog.launch h2 { margin: 0; font-size: 17px; }
+    dialog.launch .where { margin: 0; color: var(--muted); font-size: 12px; word-break: break-all; }
+    dialog.launch textarea { width: 100%; margin-top: 6px; font: inherit; border: 1px solid var(--line); border-radius: 10px;
+      padding: 10px; resize: vertical; background: #fff; color: var(--ink); }
+    dialog.launch fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0;
+      display: flex; flex-direction: column; gap: 6px; }
+    dialog.launch legend { color: var(--muted); font-size: 12px; padding: 0 4px; }
+    dialog.launch .mode { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; cursor: pointer; }
+    dialog.launch .mode small { grid-column: 2; color: var(--muted); }
+    dialog.launch .hint { margin: 0; color: var(--muted); font-size: 12px; }
+    dialog.launch .err { margin: 0; color: #c0504d; font-size: 12px; }
+    dialog.launch .confirm { color: #c0504d; font-weight: 600; }
+    dialog.launch .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    dialog.launch button { font: inherit; border-radius: 10px; padding: 8px 16px; border: 1px solid var(--line);
+      background: #fff; color: var(--ink); cursor: pointer; }
+    dialog.launch button.primary { background: #8ccb8a; border-color: #6fb46d; color: #fff; font-weight: 700; }
+    @media (max-width: 720px) {
+      .floorbar { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; flex-direction: row; overflow-x: auto; }
+      .floorbar-title { display: none; }
+      .floor { min-width: 150px; }
+    }
   </style>
 </head>
 <body>

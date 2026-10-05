@@ -35,6 +35,8 @@ export interface SessionView {
   color: number;
   project: string;
   cwd: string;
+  /** floor (= project) key: normalized git remote, else the repo / folder path */
+  floor: string;
   state: SessionState;
   zone: Zone;
   level: 1 | 2 | 3;
@@ -50,10 +52,32 @@ export interface SessionView {
   updatedAt: number;
   /** set when the level went up, the client plays the level-up effect once */
   levelUpAt: number | null;
+  /** launched from the web UI (can receive messages / be stopped from the panel) */
+  managed?: boolean;
+  /** session git branch (web-launched sessions work on office/<MMDD>-<slug>-<name>) */
+  branch?: string | null;
+  /** commits not pushed yet */
+  unpushed?: number;
+  /** shipping truck state of the last push */
+  shipping?: "idle" | "shipping" | "shipped" | "stuck";
+  /** last git / launch error shown in the panel */
+  lastError?: string | null;
+}
+
+/** One floor of the office = one project. */
+export interface FloorView {
+  key: string;
+  /** display name (repo / folder name) */
+  name: string;
+  /** a local path of the project (where new web sessions start) */
+  cwd: string;
+  /** 1-based floor number, in the order projects were first seen */
+  number: number;
 }
 
 export type ServerMessage =
-  | { type: "snapshot"; sessions: SessionView[] }
+  | { type: "snapshot"; sessions: SessionView[]; floors: FloorView[] }
+  | { type: "floors"; floors: FloorView[] }
   | { type: "session"; session: SessionView }
   | { type: "removed"; id: string };
 

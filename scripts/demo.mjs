@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-// Plays fake Claude Code hook events against the local server so the office can be checked
+// Plays fake Claude Code hook events against a local server so the office can be checked
 // without real sessions:  node scripts/demo.mjs [--fast]
+// Use a throwaway server so the demo does not end up in your real office data:
+//   AI_OFFICE_HOME=/tmp/aio-demo AI_OFFICE_PORT=4849 node server/index.ts
+//   AI_OFFICE_PORT=4849 node scripts/demo.mjs
 const PORT = Number(process.env.AI_OFFICE_PORT ?? 4848);
 const FAST = process.argv.includes("--fast");
 const wait = (ms) => new Promise((r) => setTimeout(r, FAST ? ms / 10 : ms));

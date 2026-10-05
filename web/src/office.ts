@@ -1,7 +1,8 @@
 // The office floor: background + depth-sorted props + farmers, kept in sync with the server.
-import { Container, Sprite, Text } from "pixi.js";
+import { AnimatedSprite, Container, Sprite, Text } from "pixi.js";
 import type { Application } from "pixi.js";
-import type { SessionView, Zone } from "../../shared/types.ts";
+import type { FloorView, SessionView, Zone } from "../../shared/types.ts";
+import { anim, icon } from "./assets.ts";
 import type { LoadedArt } from "./assets.ts";
 import { Farmer } from "./character.ts";
 import { Layout } from "./layout.ts";
@@ -16,6 +17,18 @@ export class Office {
   private farmers = new Map<string, Farmer>();
   private sessions = new Map<string, SessionView>();
   private hovered: Farmer | null = null;
+  /** floor (project) shown right now; sessions of other floors are kept but not drawn */
+  private floor: string | null = null;
+  private floorSign: Text;
+  /** a farmer was clicked */
+  onSelect?: (s: SessionView) => void;
+  // shipping truck of this floor (push result)
+  private truck = new AnimatedSprite([icon("crate")]);
+  private truckWarn = new Sprite(icon("warning"));
+  private truckMode: "hidden" | "parked" | "drive" | "stuck" = "hidden";
+  private truckX = 0;
+  private truckT = 0;
+  private shipped = new Set<string>();
 
   private app: Application;
   private tip: HTMLElement;
@@ -45,7 +58,77 @@ export class Office {
       t.position.set(p.x, p.y);
       labels.addChild(t);
     }
+    // floor sign over the elevator: "3F · project"
+    const sign = this.grid.toPx({ x: this.grid.elevator.x - 0.75, y: this.grid.elevator.y });
+    this.floorSign = new Text({ text: "", style: {
+      fontSize: 15, fill: "#ffffff", fontWeight: "bold", stroke: { color: "#d9746a", width: 4 } } });
+    this.floorSign.anchor.set(0.5, 1);
+    this.floorSign.position.set(sign.x, sign.y - 150);
+    this.world.addChild(this.floorSign);
+    this.truck.visible = false;
+    this.truckWarn.anchor.set(0.5, 0.85);
+    this.truckWarn.scale.set(0.55);
+    this.truckWarn.visible = false;
+    this.layer.addChild(this.truck);
+    this.overlay.addChild(this.truckWarn);
     app.ticker.add((tk) => this.tick(tk.deltaMS / 1000));
+  }
+
+  get currentFloor() {
+    return this.floor;
+  }
+
+  /** Switch the floor: farmers of that project appear on their spots, the others are hidden. */
+  setFloor(f: FloorView | null) {
+    this.floor = f?.key ?? null;
+    this.floorSign.text = f ? `${f.number}F · ${f.name}` : "";
+    for (const [id, farmer] of this.farmers) {
+      farmer.destroy();
+      this.farmers.delete(id);
+    }
+    this.hovered = null;
+    for (const s of this.sessions.values()) if (s.floor === this.floor && s.state !== "ended") this.upsert(s, false);
+    this.shipped.clear();
+    this.updateTruck(true);
+  }
+
+  private setTruckAnim(name: "parked" | "drive" | "stuck") {
+    const a = anim("truck", name, "se");
+    if (!a) return;
+    this.truck.textures = a.textures;
+    this.truck.anchor.set(a.anchor.x, a.anchor.y);
+    this.truck.animationSpeed = name === "stuck" ? 0.2 : 0.15;
+    this.truck.play();
+  }
+
+  /** Truck follows the floor's shipping states: shipping -> parked, shipped -> drives off, stuck -> mud + warning. */
+  private updateTruck(reset = false) {
+    const spot = this.grid.truck;
+    if (!spot) return;
+    const here = [...this.sessions.values()].filter((s) => s.floor === this.floor && s.state !== "ended");
+    const stuck = here.some((s) => s.shipping === "stuck");
+    const shipping = here.some((s) => s.shipping === "shipping");
+    const fresh = here.filter((s) => s.shipping === "shipped" && !this.shipped.has(s.id));
+    for (const s of here) if (s.shipping !== "shipped") this.shipped.delete(s.id);
+    let mode = this.truckMode;
+    if (stuck) mode = "stuck";
+    else if (fresh.length && !reset) mode = "drive";
+    else if (shipping) mode = "parked";
+    else if (mode !== "drive") mode = "hidden";
+    for (const s of fresh) this.shipped.add(s.id);
+    if (mode === this.truckMode) return;
+    this.truckMode = mode;
+    this.truckX = spot.x;
+    this.truckT = 0;
+    this.truck.alpha = 1;
+    this.truck.visible = mode !== "hidden";
+    this.truckWarn.visible = mode === "stuck";
+    if (mode !== "hidden") this.setTruckAnim(mode);
+  }
+
+
+  all(): SessionView[] {
+    return [...this.sessions.values()];
   }
 
   /** Full state from the server. */
@@ -58,13 +141,24 @@ export class Office {
   upsert(s: SessionView, fresh = true) {
     this.sessions.set(s.id, s);
     let f = this.farmers.get(s.id);
+    if (s.floor !== this.floor) {
+      // moved to (or lives on) another floor
+      if (f) {
+        f.destroy();
+        this.farmers.delete(s.id);
+        this.allocate();
+      }
+      return;
+    }
     if (!f) {
       f = new Farmer(s, this.grid, this.layer, this.overlay, fresh);
       f.root.on("pointerover", () => (this.hovered = f!));
       f.root.on("pointerout", () => (this.hovered === f ? (this.hovered = null) : null));
+      f.root.on("pointertap", () => this.onSelect?.(f!.s));
       this.farmers.set(s.id, f);
     } else f.setSession(s);
     this.allocate();
+    this.updateTruck();
   }
 
   remove(id: string) {
@@ -118,6 +212,22 @@ export class Office {
   }
 
   private tick(dt: number) {
+    const spot = this.grid.truck;
+    if (spot && this.truckMode !== "hidden") {
+      if (this.truckMode === "drive") {
+        this.truckT += dt;
+        if (this.truckT > 0.8) this.truckX += 2.2 * dt; // pull away along +x
+        if (this.truckT > 2.5) this.truck.alpha = Math.max(0, this.truck.alpha - dt * 1.5);
+        if (this.truck.alpha <= 0) {
+          this.truckMode = "hidden";
+          this.truck.visible = false;
+        }
+      }
+      const p = this.grid.toPx({ x: this.truckX, y: spot.y });
+      this.truck.position.set(p.x, p.y);
+      this.truck.zIndex = p.y;
+      this.truckWarn.position.set(p.x, p.y - 105);
+    }
     for (const [id, f] of this.farmers) {
       f.update(Math.min(dt, 0.1));
       if (f.dead) {

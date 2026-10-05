@@ -20,12 +20,17 @@ npm start               # UI 빌드 + 서버 실행 → http://127.0.0.1:4848
 
 이후 아무 터미널/IDE에서 `claude`를 실행하면 엘리베이터에서 농부가 나옵니다.
 
+- **층**: 프로젝트(git 저장소)마다 한 층. 왼쪽 엘리베이터 패널에서 층을 고릅니다 (⚠ 확인 필요, ● 작업 중, 📦 미push 커밋).
+- **상세 패널**: 농부를 클릭하면 상태·숙련도·최근 기록·브랜치가 나옵니다.
+- **＋ 새 작업**: 지금 층의 프로젝트에서 Claude 세션을 시작합니다. git 저장소면 세션 전용 브랜치(`office/…`)와 작업 폴더를 만들어 그 안에서 일하고, 턴마다 커밋, 10분 쉬면 push합니다(출하 트럭). 웹에서 시작한 세션에는 패널에서 이어서 메시지를 보내거나 중단할 수 있습니다.
+- 다른 웹사이트가 API를 호출하지 못하도록, 쓰기 요청은 서버가 시작할 때마다 새로 만드는 토큰과 Origin 검사를 거칩니다.
+
 | 명령 | 설명 |
 |---|---|
 | `npm run dev` | 개발 모드: 서버(자동 재시작) + Vite → http://localhost:5173 |
 | `npm start` | UI 빌드 후 서버 한 개로 실행 (포트 4848) |
 | `npm run hooks:status` / `hooks:uninstall` | hook 설치 확인 / 제거 (제거 시에도 백업) |
-| `node scripts/demo.mjs` | 가짜 hook 이벤트로 화면 확인 (서버 실행 중일 때) |
+| `node scripts/demo.mjs` | 가짜 hook 이벤트로 화면 확인 (데모용 서버에 보내기: 스크립트 상단 주석 참고) |
 | `npm test` | 세션 상태 머신 테스트 |
 
 - 서버가 꺼져 있어도 hook은 조용히 넘어갑니다 (비동기, 0.8초 제한, 출력 없음). Claude 작업에는 영향이 없습니다.
@@ -35,7 +40,9 @@ npm start               # UI 빌드 + 서버 실행 → http://127.0.0.1:4848
 
 ```
 server/   index.ts (HTTP + SSE), sessions.ts (hook 이벤트 → 상태/구역/레벨/견습생), store.ts (SQLite), hook.mjs (Claude hook)
-web/      Vite + PixiJS 화면 (src/office.ts 층, character.ts 농부·견습생, layout.ts 자리·경로)
+          floors.ts (층=프로젝트), runner.ts (웹에서 claude 실행), gitops.ts (worktree·커밋·push·비밀정보 검사), security.ts
+web/      Vite + PixiJS 화면 (src/office.ts 층, character.ts 농부·견습생, layout.ts 자리·경로,
+          floorbar.ts 층 선택, panel.ts 상세 패널, launch.ts 새 작업)
 shared/   서버와 화면이 함께 쓰는 타입
 art/      Blender 원본, 모델 생성 스크립트, 스프라이트 렌더 파이프라인
 scripts/  hook 설치, 개발 실행, 데모

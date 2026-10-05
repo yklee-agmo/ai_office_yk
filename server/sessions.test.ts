@@ -89,3 +89,12 @@ test("mcp tool labels are shortened", () => {
   assert.equal(toolLabel("mcp__plugin_playwright_playwright__browser_take_screenshot", {}), "playwright browser_take_screenshot");
   assert.equal(toolLabel("mcp__blender__get_scene_info", {}), "blender get_scene_info");
 });
+
+test("a web-launched session survives the end of its claude -p run", () => {
+  const s = new Sessions();
+  s.handle(ev("UserPromptSubmit"), 0);
+  s.patch("s1", { managed: true });
+  const v = s.handle(ev("SessionEnd", { reason: "other" }), 5)!;
+  assert.equal(v.state, "done");
+  assert.equal(v.zone, "outdoor");
+});

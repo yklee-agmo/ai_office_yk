@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { SessionView } from "../shared/types.ts";
+import type { FloorView, SessionView } from "../shared/types.ts";
 
 export const OFFICE_HOME = process.env.AI_OFFICE_HOME ?? path.join(os.homedir(), ".ai-office");
 const RESTORE_WINDOW_MS = 12 * 60 * 60_000;
@@ -22,6 +22,9 @@ export class Store {
         id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, event TEXT NOT NULL,
         tool TEXT, cwd TEXT, ts INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS events_session ON events(session_id, ts);
+      CREATE TABLE IF NOT EXISTS managed (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS floors (
+        key TEXT PRIMARY KEY, name TEXT NOT NULL, cwd TEXT NOT NULL, number INTEGER NOT NULL);
     `);
   }
 
@@ -40,6 +43,30 @@ export class Store {
       .run(sessionId, event, tool, cwd, ts);
   }
 
+  saveFloor(f: FloorView) {
+    this.db.prepare("INSERT OR REPLACE INTO floors(key, name, cwd, number) VALUES (?, ?, ?, ?)")
+      .run(f.key, f.name, f.cwd, f.number);
+  }
+
+  loadFloors(): FloorView[] {
+    return this.db.prepare("SELECT key, name, cwd, number FROM floors ORDER BY number").all() as unknown as FloorView[];
+  }
+
+  /** Web-launched session metadata (worktree, branch, mode) - survives server restarts. */
+  saveManaged(m: { id: string }) {
+    this.db.prepare("INSERT OR REPLACE INTO managed(id, data) VALUES (?, ?)").run(m.id, JSON.stringify(m));
+  }
+
+  loadManaged(): { id: string }[] {
+    return (this.db.prepare("SELECT data FROM managed").all() as { data: string }[]).map((r) => JSON.parse(r.data));
+  }
+
+  /** Recent hook events of a session, newest first (detail panel timeline). */
+  events(sessionId: string, limit = 30): { event: string; tool: string | null; ts: number }[] {
+    return this.db.prepare("SELECT event, tool, ts FROM events WHERE session_id = ? ORDER BY ts DESC, id DESC LIMIT ?")
+      .all(sessionId, limit) as { event: string; tool: string | null; ts: number }[];
+  }
+
   /** Sessions that were alive recently (server restart keeps the office populated). */
   restore(now = Date.now()): SessionView[] {
     const rows = this.db.prepare("SELECT data FROM sessions WHERE updated_at > ?")
@@ -47,6 +74,6 @@ export class Store {
     return rows
       .map((r) => JSON.parse(r.data) as SessionView)
       .filter((s) => s.state !== "ended")
-      .map((s) => ({ ...s, apprentices: [], levelUpAt: null }));
+      .map((s) => ({ ...s, floor: s.floor ?? "", apprentices: [], levelUpAt: null }));
   }
 }

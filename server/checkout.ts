@@ -96,7 +96,7 @@ export class Checkout {
   }
 
   /** Check, fix when asked, and clock out when everything passes (or `force`). */
-  async run(id: string, opts: { fix?: boolean; force?: boolean } = {}): Promise<CheckoutResult> {
+  async run(id: string, opts: { fix?: boolean; force?: boolean; notion?: boolean } = {}): Promise<CheckoutResult> {
     this.session(id);
     if (this.busy.has(id)) throw new Error("이미 퇴근 준비 중이에요");
     this.busy.add(id);
@@ -107,7 +107,7 @@ export class Checkout {
       let items = await this.items(id, true);
       const fixed: string[] = [];
       if (opts.fix && items.some((i) => !i.ok && i.fixable)) {
-        const r = await this.fix(id, items);
+        const r = await this.fix(id, items, opts.notion !== false);
         fixed.push(...r.done);
         items = (await this.items(id, false)).map((i) => {
           const problem = r.problems[i.key];
@@ -294,6 +294,31 @@ export class Checkout {
     return [commit, push];
   }
 
+  /** ids of this session's Notion entries waiting to be sent (for the approval pop-up) */
+  openNotion(id: string): string[] {
+    const s = this.sessions.get(id);
+    return s ? this.openEntries(id, s.floor).filter((e) => e.status !== "sending").map((e) => e.id) : [];
+  }
+
+  /** "전체 퇴근 준비": the checklist of every session in the office (summaries are made first, a few at a time) */
+  async checkAll(): Promise<{ id: string; name: string; project: string; title: string | null; managed: boolean; items: CheckoutItem[] }[]> {
+    const list = this.sessions.list().filter((s) => s.state !== "ended");
+    const out: { id: string; name: string; project: string; title: string | null; managed: boolean; items: CheckoutItem[] }[] = [];
+    for (let i = 0; i < list.length; i += 3) {
+      const rows = await Promise.all(list.slice(i, i + 3).map(async (s) => {
+        let items: CheckoutItem[];
+        try {
+          items = await this.items(s.id, true);
+        } catch (e) {
+          items = [{ key: "commit", ok: false, fixable: false, detail: `확인 실패: ${e instanceof Error ? e.message : e}` }];
+        }
+        return { id: s.id, name: s.name, project: s.project, title: s.title ?? null, managed: this.place(s.id).managed, items };
+      }));
+      out.push(...rows);
+    }
+    return out;
+  }
+
   /** this session's Notion entries that have not reached Notion yet */
   private openEntries(id: string, floor: string): NotionEntry[] {
     const mine = new Set(this.store.summaries(floor, 200).filter((x) => x.sessionId === id).map((x) => x.id));
@@ -329,7 +354,7 @@ export class Checkout {
    * Apply the fixes the office may make: commit → push → Notion. Returns what was done and, per item,
    * why a fix did not work (shown instead of the plain check result).
    */
-  private async fix(id: string, items: CheckoutItem[]): Promise<{ done: string[]; problems: Partial<Record<CheckoutItem["key"], string>> }> {
+  private async fix(id: string, items: CheckoutItem[], notion = true): Promise<{ done: string[]; problems: Partial<Record<CheckoutItem["key"], string>> }> {
     const done: string[] = [];
     const problems: Partial<Record<CheckoutItem["key"], string>> = {};
     const failing = (key: CheckoutItem["key"]) => items.some((i) => i.key === key && !i.ok && i.fixable);
@@ -349,7 +374,7 @@ export class Checkout {
       if (r.ok) done.push("push");
       else problems.push = `${r.conflict ? "충돌로 push를 멈췄어요" : "push 실패"}: ${r.error ?? ""}`.slice(0, 400);
     }
-    if (failing("notion")) {
+    if (notion && failing("notion")) {
       const s = this.session(id);
       const ids = this.openEntries(id, s.floor).filter((e) => e.status !== "sending").map((e) => e.id);
       const r = await this.notion.send(ids);

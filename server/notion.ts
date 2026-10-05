@@ -70,14 +70,13 @@ export function matchProject(projects: NotionProject[], floor: Pick<FloorView, "
   return projects.find((p) => p.match.some((m) => parts.has(m.toLowerCase()))) ?? null;
 }
 
-/** daily-log entry in the team format (see config rules): what was done / issues·decisions / next */
-export function renderEntry(p: Pick<NotionProject, "short">, m: Pick<MemorySummary, "title" | "progress" | "decisions" | "todo" | "notes" | "to">): string {
-  const lines = [`## [${localTime(m.to)}] ${p.short} · ${m.title}`];
-  for (const x of m.progress) lines.push(`- ${x}`);
-  const issues = [...m.decisions, ...m.notes];
-  if (issues.length) lines.push(`- 이슈·결정: ${issues.join(" / ")}`);
-  if (m.todo.length) lines.push(`- 다음 할 일: ${m.todo.join(" → ")}`);
-  return lines.join("\n");
+const LINE_MAX = 160;
+
+/** daily-log entry: one short line per stretch of work - time, project, title and what got done */
+export function renderEntry(p: Pick<NotionProject, "short">, m: Pick<MemorySummary, "title" | "progress" | "to">): string {
+  const done = m.progress.map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean).join(" / ");
+  const line = `- [${localTime(m.to)}] ${p.short} · ${m.title.replace(/\s+/g, " ").trim()}${done ? ` — ${done}` : ""}`;
+  return line.length > LINE_MAX ? `${line.slice(0, LINE_MAX - 1)}…` : line;
 }
 
 /** first {...} of a model answer */
@@ -206,8 +205,22 @@ export class Notion {
     this.timer.unref?.();
   }
 
-  /** Send entries (default: all pending) to today's/their day's 일일정리 page, one model call per day. */
-  async send(ids?: string[]): Promise<{ sent: number; fallback: number }> {
+  /** What `send(ids)` would write, per day (shown to the user for approval first). */
+  preview(ids?: string[]): { date: string; ids: string[]; markdown: string }[] {
+    const all = (ids ? ids.map((id) => this.get(id)) : this.entries(200))
+      .filter((e): e is NotionEntry => !!e && (e.status === "pending" || e.status === "fallback"));
+    const byDate = new Map<string, NotionEntry[]>();
+    for (const e of all.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))) {
+      byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
+    }
+    return [...byDate].map(([date, list]) => ({ date, ids: list.map((e) => e.id), markdown: list.map((e) => e.markdown).join("\n") }));
+  }
+
+  /**
+   * Send entries (default: all pending) to today's/their day's 일일정리 page, one model call per day.
+   * `edits`: the text the user approved (and maybe changed) per day, written instead of the entries' own.
+   */
+  async send(ids?: string[], edits?: Record<string, string>): Promise<{ sent: number; fallback: number }> {
     if (this.sending || !this.config) return { sent: 0, fallback: 0 };
     this.sending = true;
     let sent = 0;
@@ -222,13 +235,15 @@ export class Notion {
       for (const [date, list] of byDate) {
         for (const e of list) this.save({ ...e, status: "sending" });
         this.changed();
-        const r = await this.appendDaily(date, list.map((e) => e.markdown).join("\n"));
+        const edited = edits?.[date]?.trim();
+        const r = await this.appendDaily(date, edited || list.map((e) => e.markdown).join("\n"));
+        if (!r.ok && edited) this.writeFallback({ ...list[0], markdown: edited });
         for (const e of list) {
           if (r.ok) {
             this.save({ ...e, status: "sent", error: undefined });
             sent++;
           } else {
-            this.writeFallback(e);
+            if (!edited) this.writeFallback(e);
             this.save({ ...e, status: "fallback", error: r.error });
             fallback++;
           }

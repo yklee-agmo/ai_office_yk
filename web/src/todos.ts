@@ -9,6 +9,8 @@ export interface TodoApi {
   run(sessionId: string, key: TodoItem["key"]): Promise<{ message: string }>;
   /** open the detail panel (read the whole answer, write the next instruction) */
   open(s: SessionView): void;
+  /** Notion: preview → approve → send (pop-up); resolves with what happened */
+  notion(s: SessionView): Promise<"sent" | "skipped" | "none">;
 }
 
 export interface Anchor { s: SessionView; x: number; y: number }
@@ -179,6 +181,12 @@ export class TodoLayer {
       case "run": {
         if (!key) return;
         this.status.set(id, { busy: key });
+        if (key === "notion") {
+          const r = await this.api.notion(c.s);
+          this.status.set(id, { text: r === "sent" ? "노션에 올렸어요" : r === "none" ? "올릴 기록이 없어요" : "올리지 않았어요" });
+          if (r === "sent") void notice(`${c.s.name} · 노션에 올렸어요`, "ok");
+          return;
+        }
         try {
           const r = await this.api.run(id, key);
           this.status.set(id, { text: r.message });

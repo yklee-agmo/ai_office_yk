@@ -23,6 +23,8 @@ export class Office {
   private floorSign: Text;
   /** a farmer was clicked */
   onSelect?: (s: SessionView) => void;
+  /** the 수확물 crate by a farmer was clicked */
+  onHarvest?: (s: SessionView) => void;
   // shipping truck of this floor (push result)
   private truck = new AnimatedSprite([icon("crate")]);
   private truckWarn = new Sprite(icon("warning"));
@@ -225,6 +227,7 @@ export class Office {
       f.root.on("pointerover", () => (this.hovered = f!));
       f.root.on("pointerout", () => (this.hovered === f ? (this.hovered = null) : null));
       f.root.on("pointertap", () => this.onSelect?.(f!.s));
+      f.onCrate = (cur) => this.onHarvest?.(cur);
       this.farmers.set(s.id, f);
     } else f.setSession(s);
     this.allocate();

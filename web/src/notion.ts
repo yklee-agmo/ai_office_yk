@@ -32,10 +32,13 @@ export class NotionCard {
   private busy = false;
   private api: NotionApi;
   private floor: () => string | null;
+  /** preview → approve → send (notionapprove.ts) */
+  private approve: (ids: string[]) => Promise<unknown>;
 
-  constructor(slot: HTMLElement, api: NotionApi, floor: () => string | null) {
+  constructor(slot: HTMLElement, api: NotionApi, floor: () => string | null, approve: (ids: string[]) => Promise<unknown>) {
     this.api = api;
     this.floor = floor;
+    this.approve = approve;
     this.btn = el("button", "srch-btn", "📒 노션");
     this.btn.type = "button";
     slot.classList.add("srch-slot");
@@ -141,7 +144,7 @@ export class NotionCard {
     if (open.some((e) => e.status !== "sending")) {
       const all = el("button", "ntn-mini primary", "모두 기록");
       all.disabled = this.busy;
-      all.onclick = () => void this.act(() => this.api.post("/api/notion/send", { ids: open.map((e) => e.id) }));
+      all.onclick = () => void this.act(() => this.approve(open.map((e) => e.id)));
       head.append(all);
     }
     this.body.append(head);
@@ -162,7 +165,7 @@ export class NotionCard {
       const row = el("div", "ntn-row");
       const send = el("button", "ntn-mini primary", e.status === "fallback" ? "다시 기록" : "기록");
       send.disabled = this.busy;
-      send.onclick = () => void this.act(() => this.api.post("/api/notion/send", { ids: [e.id] }));
+      send.onclick = () => void this.act(() => this.approve([e.id]));
       const skip = el("button", "ntn-mini", "건너뛰기");
       skip.disabled = this.busy;
       skip.onclick = () => void this.act(() => this.api.post("/api/notion/skip", { id: e.id }));

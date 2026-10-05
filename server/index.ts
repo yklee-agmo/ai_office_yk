@@ -13,7 +13,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { FloorView, NotionMode, ServerMessage, SessionView, SwitchMode } from "../shared/types.ts";
+import type { FloorView, HarvestFile, NotionMode, ServerMessage, SessionView, SwitchMode } from "../shared/types.ts";
 import { Accounts } from "./accounts.ts";
 import { Checkout } from "./checkout.ts";
 import { Floors } from "./floors.ts";
@@ -28,6 +28,7 @@ import { Notifier } from "./notify.ts";
 import { closedSessions, processAlive } from "./liveness.ts";
 import { Guard } from "./security.ts";
 import { SessionGit } from "./sessiongit.ts";
+import { Harvest, MEDIA_MIME } from "./harvest.ts";
 import { Sessions } from "./sessions.ts";
 import type { HookPayload } from "./sessions.ts";
 import { OFFICE_HOME, Store } from "./store.ts";
@@ -59,6 +60,15 @@ const notion = new Notion({ store, floors, oneshot: { accounts, home: OFFICE_HOM
 memory.onSummary = (m) => notion.onSummary(m);
 const checkout = new Checkout({ runner, sessions, store, memory, notion });
 const sessionGit = new SessionGit({ sessions, runner, store });
+const harvest = new Harvest();
+
+/** 수확물: add files to the farmer's crate (only when something new turned up) */
+function addHarvest(id: string, files: HarvestFile[]) {
+  const s = sessions.get(id);
+  if (!s || !files.length) return;
+  const next = harvest.merge(s.harvest, files);
+  if (next) sessions.patch(id, { harvest: next });
+}
 notion.onChange = (v) => {
   broadcast({ type: "notion", notion: v });
   for (const s of sessions.list()) todoSoon(s.id, 1_000); // a Notion entry queued / sent
@@ -293,6 +303,13 @@ function processHook(payload: HookEvent, replay = false) {
   const ev = payload.hook_event_name;
   if (!managed && payload.office_pid && s.pid !== payload.office_pid) sessions.patch(s.id, { pid: payload.office_pid });
   if (!managed && !replay) trackOwnWork(s, payload);
+  const root = runner.meta(s.id)?.cwd ?? s.cwd;
+  if (ev === "UserPromptSubmit") harvest.turnStarted(s.id, now);
+  if (ev === "PostToolUse" && !replay && EDIT_TOOLS.has(payload.tool_name ?? "")) {
+    const f = String(payload.tool_input?.file_path ?? payload.tool_input?.notebook_path ?? "");
+    if (f) addHarvest(s.id, harvest.fromTool(path.resolve(payload.cwd ?? root, f), root));
+  }
+  if (ev === "Stop" && !replay) void harvest.endOfTurn(s.id, root).then((files) => addHarvest(s.id, files));
   if (ev === "SessionStart" || ev === "UserPromptSubmit" || ev === "Stop") refreshTitle(s);
   if (ev === "StopFailure" && payload.error_type === "rate_limit") {
     // usage limit: mark the account; web sessions switch account (auto) or rest (manual)
@@ -428,9 +445,15 @@ route("POST", "/api/notion/map", true, async (req, res) => {
   notion.setMapping(floor, typeof no === "number" ? no : null);
   json(res, 200, notion.view());
 });
+/** what would be written to the daily log, per day: the user reads (and may edit) it before sending */
+route("POST", "/api/notion/preview", false, async (req, res) => {
+  const { ids, sessions: sids } = JSON.parse((await readBody(req)) || "{}") as { ids?: string[]; sessions?: string[] };
+  const pick = Array.isArray(sids) ? sids.flatMap((id) => checkout.openNotion(String(id))) : ids;
+  json(res, 200, { groups: notion.preview(pick) });
+});
 route("POST", "/api/notion/send", true, async (req, res) => {
-  const { ids } = JSON.parse((await readBody(req)) || "{}") as { ids?: string[] };
-  json(res, 200, await notion.send(ids));
+  const { ids, edits } = JSON.parse((await readBody(req)) || "{}") as { ids?: string[]; edits?: Record<string, string> };
+  json(res, 200, await notion.send(ids, edits && typeof edits === "object" ? edits : undefined));
 });
 route("POST", "/api/notion/skip", true, async (req, res) => {
   const { id } = JSON.parse(await readBody(req)) as { id?: string };
@@ -471,9 +494,11 @@ route("POST", "/api/sessions/:id/push", true, async (_req, res, [id]) => {
 /** 퇴근하기: commit / push / Notion checklist, then the session ends in the office */
 route("GET", "/api/sessions/:id/checkout", false, async (_req, res, [id]) => json(res, 200, await checkout.check(decodeURIComponent(id))));
 route("POST", "/api/sessions/:id/checkout", true, async (req, res, [id]) => {
-  const body = JSON.parse((await readBody(req)) || "{}") as { fix?: boolean; force?: boolean };
-  json(res, 200, await checkout.run(decodeURIComponent(id), { fix: body.fix === true, force: body.force === true }));
+  const body = JSON.parse((await readBody(req)) || "{}") as { fix?: boolean; force?: boolean; notion?: boolean };
+  json(res, 200, await checkout.run(decodeURIComponent(id), { fix: body.fix === true, force: body.force === true, notion: body.notion !== false }));
 });
+/** 전체 퇴근 준비: every session's commit / push / Notion checklist */
+route("GET", "/api/checkout-all", false, async (_req, res) => json(res, 200, { sessions: await checkout.checkAll() }));
 /** one-click button of a to-do over the farmer: { key: "reply" | "commit" | "push" | "notion" } */
 route("POST", "/api/sessions/:id/todo", true, async (req, res, [id]) => {
   const { key } = JSON.parse((await readBody(req)) || "{}") as { key?: string };
@@ -506,6 +531,22 @@ route("POST", "/api/git/save-all", true, async (_req, res) => {
   const r = await sessionGit.saveAll(false, (id, sha) => checkout.ownCommit(id, sha));
   for (const s of sessions.list()) todoSoon(s.id, 0);
   json(res, 200, r);
+});
+/** 수확물: a file from the crate (only files on the session's list are served) */
+route("GET", "/api/sessions/:id/harvest/file", false, (req, res, [id]) => {
+  const want = new URL(req.url ?? "/", "http://x").searchParams.get("path") ?? "";
+  const f = sessions.get(decodeURIComponent(id))?.harvest?.find((x) => x.path === want);
+  if (!f || !fs.existsSync(f.path)) return json(res, 404, { error: "수확물을 찾을 수 없어요" });
+  const type = MEDIA_MIME[path.extname(f.path).toLowerCase()] ?? "application/octet-stream";
+  res.writeHead(200, {
+    "content-type": type, "content-length": fs.statSync(f.path).size, "cache-control": "no-store",
+    ...(type === "application/octet-stream" ? { "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}` } : {}),
+  });
+  fs.createReadStream(f.path).pipe(res);
+});
+route("POST", "/api/sessions/:id/harvest/clear", true, (_req, res, [id]) => {
+  sessions.patch(decodeURIComponent(id), { harvest: [] });
+  json(res, 200, { ok: true });
 });
 route("POST", "/api/sessions/:id/switch", true, async (req, res, [id]) => {
   const body = JSON.parse(await readBody(req)) as { account?: string };

@@ -2,6 +2,8 @@
 import "./panel.css";
 import { CommitCard } from "./commitcard.ts";
 import { ask, modal, notice } from "./modal.ts";
+import { approveNotion } from "./notionapprove.ts";
+import type { NotionApproveApi } from "./notionapprove.ts";
 import type { ModalRow } from "./modal.ts";
 import type { CommitApi } from "./commitcard.ts";
 import { LEVEL_RULES } from "../../shared/types.ts";
@@ -22,7 +24,9 @@ export interface PanelApi {
   /** account choices for the picker (see accounts.ts accountOptions) */
   accountOptions?(current: string | null): { name: string; label: string; disabled: boolean }[];
   /** 퇴근하기: no body = checklist only (GET), with a body = check, fix / force and clock out (POST) */
-  checkout?(sessionId: string, body?: { fix?: boolean; force?: boolean }): Promise<CheckoutResult>;
+  checkout?(sessionId: string, body?: { fix?: boolean; force?: boolean; notion?: boolean }): Promise<CheckoutResult>;
+  /** Notion daily log: preview (markdown) and send after approval */
+  notion?: NotionApproveApi;
   /** commit / push card (all sessions) */
   commitCard?: CommitApi;
 }
@@ -518,8 +522,13 @@ export class DetailPanel {
     };
     const busy = (a: "start" | "fix" | "force" | "leave") =>
       a === "fix" ? "고치는 중… (커밋·push·노션 전송)" : a === "start" ? CHECK_BUSY : "퇴근하는 중…";
+    // the Notion lines are approved in their own pop-up, so the server never sends them on its own here
     const body = (a: "start" | "fix" | "force" | "leave") =>
-      a === "start" ? undefined : a === "fix" ? { fix: true } : a === "force" ? { force: true } : {};
+      a === "start" ? undefined : a === "fix" ? { fix: true, notion: false } : a === "force" ? { force: true } : {};
+    const notionFirst = async (r: CheckoutResult | null) => {
+      if (this.api.notion && r?.items.some((i) => i.key === "notion" && !i.ok && !i.na)) await approveNotion(this.api.notion, { sessions: [id] }, name);
+    };
+    if (act === "fix") await notionFirst(prev);
     set({ busy: busy(act), result: prev, error: null });
     try {
       let r = await this.api.checkout(id, body(act));
@@ -528,6 +537,7 @@ export class DetailPanel {
         // the checklist in the middle of the screen: leave / fix and leave / leave anyway
         const next = await askCheckout(name, r);
         if (!next) return;
+        if (next === "fix") await notionFirst(r);
         set({ busy: busy(next), result: r, error: null });
         r = await this.api.checkout(id, body(next));
       }
@@ -558,7 +568,7 @@ async function askCheckout(name: string, r: CheckoutResult): Promise<"leave" | "
   const fixable = open.some((i) => i.fixable);
   return modal<"fix" | "force">({
     title: `${name} 퇴근 전에 확인할 게 ${open.length}개 있어요`, tone: "warn",
-    lead: fixable ? "[고쳐서 퇴근]을 누르면 오피스가 커밋·push·노션 기록을 대신 하고 퇴근해요."
+    lead: fixable ? "[고쳐서 퇴근]을 누르면 오피스가 커밋·push를 대신 하고, 노션 기록은 미리보기로 확인받은 뒤 올려요."
       : "오피스가 대신 할 수 없는 항목이에요. 직접 처리하거나 그래도 퇴근할 수 있어요.",
     rows: checkRows(r),
     actions: [

@@ -74,6 +74,8 @@ export interface SessionView {
   pid?: number | null;
   /** Claude Code session title: the /rename title, else the automatic one (transcripts.ts sessionTitle) */
   title?: string | null;
+  /** 수확물: files the session produced (images, videos ...), newest first (server/harvest.ts) */
+  harvest?: HarvestFile[];
   /** what the user should do next (read the answer, commit, push, Notion), shown over the farmer */
   todos?: TodoItem[];
 }
@@ -282,6 +284,19 @@ export interface ChangedFile {
   /** already staged by the user */
   staged: boolean;
 }
+export type HarvestKind = "image" | "video" | "audio" | "model" | "doc";
+/** a file a session made (shown in the crate by the farmer) */
+export interface HarvestFile {
+  /** absolute path on the office PC */
+  path: string;
+  name: string;
+  /** relative to the session's folder (absolute when outside it) */
+  rel: string;
+  kind: HarvestKind;
+  size: number;
+  mtime: number;
+}
+
 /** "모두 저장": commit + push of every live session's folder, one row per folder (server/sessiongit.ts saveAll) */
 export interface SaveAllRow {
   cwd: string;

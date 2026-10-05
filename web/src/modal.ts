@@ -8,9 +8,15 @@ export interface ModalAction<T extends string> { value: T; label: string; kind?:
 export interface ModalSpec<T extends string> {
   title: string;
   tone?: Tone;
+  /** title icon instead of the tone's */
+  icon?: string;
   /** one or two lines under the title */
   lead?: string;
   rows?: ModalRow[];
+  /** anything else to show (editors, lists ...), below the rows */
+  body?: HTMLElement;
+  /** wider box for long content */
+  wide?: boolean;
   /** buttons, left to right; Esc / outside click / × resolve null */
   actions?: ModalAction<T>[];
 }
@@ -31,14 +37,14 @@ export function modal<T extends string>(spec: ModalSpec<T>): Promise<T | null> {
   close?.(null);
   const tone = spec.tone ?? "info";
   const back = el("div", "md-back");
-  const box = el("div", `md md-${tone}`);
+  const box = el("div", `md md-${tone}${spec.wide ? " md-wide" : ""}`);
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-modal", "true");
   const head = el("div", "md-head");
   const x = el("button", "md-x", "×");
   x.type = "button";
   x.setAttribute("aria-label", "닫기");
-  head.append(el("span", "md-icon", ICON[tone]), el("b", "md-title", spec.title), x);
+  head.append(el("span", "md-icon", spec.icon ?? ICON[tone]), el("b", "md-title", spec.title), x);
   box.append(head);
   if (spec.lead) box.append(el("div", "md-lead", spec.lead));
   if (spec.rows?.length) {
@@ -52,6 +58,7 @@ export function modal<T extends string>(spec: ModalSpec<T>): Promise<T | null> {
     }
     box.append(list);
   }
+  if (spec.body) box.append(spec.body);
   const acts = el("div", "md-acts");
   const actions = spec.actions?.length ? spec.actions : [{ value: "ok" as T, label: "확인", kind: "primary" as const }];
   box.append(acts);

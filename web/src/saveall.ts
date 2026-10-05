@@ -17,7 +17,7 @@ function planRow(r: SaveAllRow): ModalRow {
   return { icon: "📦", label: who(r), text: [what, ...r.issues.map((i) => `⚠ ${i}`)].join("\n") };
 }
 
-function doneRow(r: SaveAllRow): ModalRow {
+export function doneRow(r: SaveAllRow): ModalRow {
   if (r.skipped) return { icon: "➖", label: who(r), text: r.skipped, muted: true };
   const bad = r.issues.length > 0 && !r.sha && !r.pushed;
   const what = [r.sha ? `커밋 ${r.sha}` : "", r.pushed ? "push 완료" : "", r.unpushed ? `미push ${r.unpushed}개 남음` : ""].filter(Boolean);

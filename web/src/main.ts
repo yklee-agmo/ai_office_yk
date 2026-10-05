@@ -8,6 +8,10 @@ import { NotionCard } from "./notion.ts";
 import { NotifyCard } from "./notify.ts";
 import { Minimap } from "./minimap.ts";
 import { SaveAllButton } from "./saveall.ts";
+import { CheckoutAllButton } from "./checkoutall.ts";
+import { showHarvest } from "./harvestlist.ts";
+import { approveNotion } from "./notionapprove.ts";
+import type { NotionApproveApi } from "./notionapprove.ts";
 import { SearchBox } from "./search.ts";
 import { TodoLayer } from "./todos.ts";
 import { ViewBar } from "./viewbar.ts";
@@ -55,6 +59,10 @@ async function main() {
   new ViewBar(document.body, office);
 
   const sid = (id: string) => encodeURIComponent(id);
+  const notionApi: NotionApproveApi = {
+    preview: (pick) => api.post("/api/notion/preview", pick),
+    send: (ids, edits) => api.post("/api/notion/send", { ids, edits }),
+  };
   const panelApi: PanelApi = {
     fetchEvents: (id) => api.get(`/api/sessions/${sid(id)}/events`),
     sendMessage: async (id, text) => void (await api.post(`/api/sessions/${sid(id)}/message`, { text })),
@@ -69,6 +77,7 @@ async function main() {
       commit: (id, files, message) => api.post(`/api/sessions/${sid(id)}/commit`, { files, message }),
       push: (id) => api.post(`/api/sessions/${sid(id)}/gitpush`),
     },
+    notion: notionApi,
     checkout: (id, body) => (body ? api.post(`/api/sessions/${sid(id)}/checkout`, body) : api.get(`/api/sessions/${sid(id)}/checkout`)),
   };
   let accountList: AccountView[] = [];
@@ -77,16 +86,24 @@ async function main() {
   });
   const panel = new DetailPanel(document.body, panelApi);
   office.onSelect = (s) => panel.show(s);
+  office.onHarvest = (s) => void showHarvest(s, () => api.post(`/api/sessions/${sid(s.id)}/harvest/clear`));
   const todos = new TodoLayer(document.body, {
     run: (id, key) => api.post(`/api/sessions/${sid(id)}/todo`, { key }),
     open: (s) => panel.show(s),
+    notion: (s) => approveNotion(notionApi, { sessions: [s.id] }, s.name),
   });
   app.ticker.add(() => todos.place(office.todoAnchors()));
 
   new SearchBox($("search"), () => office.currentFloor);
-  const notionCard = new NotionCard($("notion"), api, () => office.currentFloor);
+  const notionCard = new NotionCard($("notion"), api, () => office.currentFloor, (ids) => approveNotion(notionApi, { ids }));
   const notifyCard = new NotifyCard($("notify"), api);
   new SaveAllButton($("saveall"), { preview: () => api.get("/api/git/save-all"), run: () => api.post("/api/git/save-all") });
+  new CheckoutAllButton($("checkoutall"), {
+    checkAll: () => api.get("/api/checkout-all"),
+    saveAll: () => api.post("/api/git/save-all"),
+    clockOut: (id) => api.post(`/api/sessions/${sid(id)}/checkout`, {}),
+    notion: notionApi,
+  });
   const bar = new FloorBar(document.body);
   const launch = new LaunchDialog(document.body);
   bar.onNew = (f) => launch.open(f);

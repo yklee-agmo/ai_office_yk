@@ -39,10 +39,10 @@ test("a floor maps to its project by folder name", () => {
 
 test("daily-log entries follow the team format", () => {
   const md = renderEntry({ short: "깊이추정" }, {
-    title: "보드 실측", progress: ["e2e 26.4 fps"], decisions: ["dec×4 채택"], notes: ["캡처 미측정"], todo: ["dec200 학습", "JPEG 측정"],
+    title: "보드 실측", progress: ["e2e 26.4 fps"],
     to: new Date(2026, 9, 2, 11, 27).getTime(),
   });
-  assert.equal(md, "## [11:27] 깊이추정 · 보드 실측\n- e2e 26.4 fps\n- 이슈·결정: dec×4 채택 / 캡처 미측정\n- 다음 할 일: dec200 학습 → JPEG 측정");
+  assert.equal(md, "- [11:27] 깊이추정 · 보드 실측 — e2e 26.4 fps");
 });
 
 function setup(answer: string) {
@@ -75,7 +75,7 @@ test("confirm mode queues entries; sending appends them to the day's page by ID"
     assert.equal(t.notion.mode, "confirm");
     assert.equal(t.notion.onSummary(t.summary("a", { progress: [] })), null); // nothing done -> no log
     const e = t.notion.onSummary(t.summary("a"))!;
-    assert.equal(e.markdown.split("\n")[0], "## [15:00] 영역분할-OOD · 평가지표 정리");
+    assert.equal(e.markdown, "- [15:00] 영역분할-OOD · 평가지표 정리 — 문서 작성");
     assert.equal(t.notion.onSummary(t.summary("a")), null); // same summary only once
     assert.equal(t.notion.view().queue[0].status, "pending");
     const r = await t.notion.send();
@@ -87,6 +87,24 @@ test("confirm mode queues entries; sending appends them to the day's page by ID"
     assert.match(p, /"2026-10-05"/);
     assert.match(p, /insert_content/);
     assert.ok(!fs.existsSync(path.join(t.root, "주간업무_전달.md")));
+  } finally {
+    fs.rmSync(t.tmp, { recursive: true, force: true });
+  }
+});
+
+test("preview shows the day's lines; the approved (edited) text is what gets written", async () => {
+  const t = setup('{"ok":true,"created":false,"page":"https://notion"}');
+  try {
+    const a = t.notion.onSummary(t.summary("a"))!;
+    const b = t.notion.onSummary(t.summary("b", { title: "두 번째", to: new Date(2026, 9, 5, 16, 30).getTime() }))!;
+    const [g] = t.notion.preview([a.id, b.id]);
+    assert.equal(g.date, "2026-10-05");
+    assert.deepEqual(g.ids, [a.id, b.id]);
+    assert.equal(g.markdown.split("\n").length, 2);
+    assert.deepEqual(await t.notion.send(g.ids, { "2026-10-05": "- [16:30] 영역분할-OOD · 하루 정리 (고쳐 씀)" }), { sent: 2, fallback: 0 });
+    assert.match(t.prompts(), /하루 정리 \(고쳐 씀\)/);
+    assert.doesNotMatch(t.prompts(), /두 번째/);
+    assert.deepEqual(t.notion.preview([a.id, b.id]), []); // sent: nothing left to approve
   } finally {
     fs.rmSync(t.tmp, { recursive: true, force: true });
   }

@@ -116,6 +116,12 @@ export class Farmer {
   private bubbleBg = new Graphics();
   private warn = new Sprite(icon("warning"));
   private star = new Sprite(icon("star"));
+  /** 수확물 crate by the feet: files this session made; click for the list */
+  private crate = new Container();
+  private crateCount = new Text({ text: "", style: { fontSize: 10, fill: "#ffffff", fontWeight: "bold" } });
+  private crateBadge = new Graphics();
+  /** the crate was clicked (set by the office) */
+  onCrate: ((s: SessionView) => void) | null = null;
   private flag = new Container();
   private flagText = new Text({ text: "", style: { fontSize: 12, fill: "#5a5550", fontWeight: "bold" } });
   private flagBody = new Body();
@@ -187,12 +193,38 @@ export class Farmer {
     this.flagText.position.set(4, -100);
     this.flag.visible = false;
 
+    const box = new Sprite(icon("crate"));
+    box.anchor.set(0.5, 0.85);
+    box.scale.set(0.42);
+    this.crateBadge.position.set(12, -30);
+    this.crateCount.anchor.set(0.5);
+    this.crateCount.position.set(12, -30);
+    this.crate.addChild(box, this.crateBadge, this.crateCount);
+    this.crate.position.set(30, -4);
+    this.crate.eventMode = "static";
+    this.crate.cursor = "pointer";
+    this.crate.on("pointertap", (e) => {
+      e.stopPropagation();
+      this.onCrate?.(this.s);
+    });
+    this.renderCrate();
+
     this.root.addChild(this.body.sprite);
-    this.hud.addChild(this.tag, this.bubble, this.warn, this.star);
+    this.hud.addChild(this.crate, this.tag, this.bubble, this.warn, this.star);
     layer.addChild(this.root, this.flag);
     overlay.addChild(this.hud);
     this.renderTag();
     this.update(0);
+  }
+
+  /** number of files in the crate (a small round badge) */
+  private renderCrate() {
+    const n = this.s.harvest?.length ?? 0;
+    this.crate.visible = n > 0;
+    const text = n > 99 ? "99+" : String(n);
+    this.crateCount.text = text;
+    const w = Math.max(16, this.crateCount.width + 8);
+    this.crateBadge.clear().roundRect(12 - w / 2, -38, w, 16, 8).fill(0xe07a5f).stroke({ color: 0xffffff, width: 1.5 });
   }
 
   private renderTag() {
@@ -225,9 +257,11 @@ export class Farmer {
   /** New data from the server. */
   setSession(s: SessionView) {
     const tagChanged = s.level !== this.s.level || s.title !== this.s.title;
+    const crateChanged = (s.harvest?.length ?? 0) !== (this.s.harvest?.length ?? 0);
     if (s.todos?.length && !this.s.todos?.length) this.callAt = performance.now() + 300; // new to-dos: hop soon
     this.s = s;
     if (tagChanged) this.renderTag();
+    if (crateChanged) this.renderCrate();
     if (s.levelUpAt && s.levelUpAt !== this.seenLevelUp) {
       this.seenLevelUp = s.levelUpAt;
       this.levelUpUntil = performance.now() + LEVEL_UP_MS;
@@ -398,6 +432,7 @@ export class Farmer {
     }
     this.renderBubble(leveling ? `Lv ${level} UP!` : this.leaving ? null : this.s.bubble);
     this.warn.visible = this.s.state === "waiting" && !leveling;
+    this.crate.visible = Boolean(this.s.harvest?.length) && !this.leaving;
     this.bubble.position.y = this.warn.visible ? -150 : -128;
     this.bubbleBg.tint = this.s.state === "resting" ? 0xf3c6a5 : 0xffffff;
 

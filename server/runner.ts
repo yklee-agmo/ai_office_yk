@@ -383,7 +383,9 @@ export class Runner {
     const m = this.metas.get(id);
     if (!m?.branch) throw new Error("push할 세션 브랜치가 없어요");
     this.clearPushTimer(id);
-    this.sessions.patch(id, { shipping: "shipping", lastError: null });
+    // shipping from the office: the farmer walks out to the truck (unless it is busy in a turn)
+    const busy = this.procs.has(id);
+    this.sessions.patch(id, { shipping: "shipping", lastError: null, ...(busy ? {} : { zone: "outdoor" as const, bubble: "🚚 push 중" }) });
     const r = await push(m.cwd, m.branch);
     const unpushed = await unpushedCount(m.cwd);
     const s = this.sessions.get(id);

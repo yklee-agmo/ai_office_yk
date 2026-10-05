@@ -51,6 +51,15 @@ export function apprenticeKind(agentType: string | undefined): ApprenticeKind {
 }
 
 /** "Edit server.ts", "Bash npm test", "Read SPEC.md" ... (kept short for the speech bubble). */
+/** a Bash call that commits or pushes: the farmer takes it to the outdoor area (where the truck is) */
+export function gitOpOf(tool: string, input: Record<string, unknown> | undefined): "commit" | "push" | null {
+  if (tool !== "Bash") return null;
+  const cmd = String(input?.command ?? "");
+  if (/\bgit\b[^|;&]*\bpush\b/.test(cmd)) return "push";
+  if (/\bgit\b[^|;&]*\bcommit\b/.test(cmd)) return "commit";
+  return null;
+}
+
 export function toolLabel(tool: string, input: Record<string, unknown> | undefined): string {
   const s = (v: unknown) => (typeof v === "string" ? v : "");
   const file = s(input?.file_path) || s(input?.notebook_path) || s(input?.path);
@@ -230,6 +239,12 @@ export class Sessions {
         s.toolCalls += 1;
         s.tool = toolLabel(tool, p.tool_input);
         s.bubble = s.tool;
+        // committing / pushing happens outdoors (the "done" area with the shipping truck)
+        const op = gitOpOf(tool, p.tool_input);
+        if (op) {
+          s.zone = "outdoor";
+          s.bubble = op === "push" ? "🚚 push 중" : "📦 커밋 중";
+        }
         if (SUBAGENT_TOOLS.has(tool)) {
           const agentType = String(p.tool_input?.subagent_type ?? "general-purpose");
           s.apprentices.push({

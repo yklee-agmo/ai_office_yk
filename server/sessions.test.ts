@@ -142,3 +142,19 @@ test("a fresh or picker session gets no farmer until it is resumed or prompted",
   assert.ok(s.handle(ev("SessionStart", { session_id: "s2", source: "resume" }), 90_000));
   assert.equal(s.list().length, 2);
 });
+
+test("committing or pushing takes the farmer outdoors; the next tool brings it back to the farm", () => {
+  const s = new Sessions();
+  s.handle(ev("UserPromptSubmit", { prompt: "commit and push" }), 0);
+  let v = s.handle(ev("PreToolUse", { tool_name: "Bash", tool_input: { command: "git add -A && git commit -m 'fix'" } }), 1_000)!;
+  assert.equal(v.state, "working");
+  assert.equal(v.zone, "outdoor");
+  assert.equal(v.bubble, "📦 커밋 중");
+  v = s.handle(ev("PreToolUse", { tool_name: "Bash", tool_input: { command: "git push origin main" } }), 2_000)!;
+  assert.equal(v.zone, "outdoor");
+  assert.equal(v.bubble, "🚚 push 중");
+  v = s.handle(ev("PreToolUse", { tool_name: "Bash", tool_input: { command: "npm test" } }), 3_000)!;
+  assert.equal(v.zone, "farm");
+  v = s.handle(ev("PreToolUse", { tool_name: "Bash", tool_input: { command: "git status" } }), 4_000)!;
+  assert.equal(v.zone, "farm", "other git commands are ordinary work");
+});

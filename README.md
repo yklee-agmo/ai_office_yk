@@ -23,6 +23,13 @@ npm start               # UI 빌드 + 서버 실행 → http://127.0.0.1:4848
 - **층**: 프로젝트(git 저장소)마다 한 층. 왼쪽 엘리베이터 패널에서 층을 고릅니다 (⚠ 확인 필요, ● 작업 중, 📦 미push 커밋).
 - **상세 패널**: 농부를 클릭하면 상태·숙련도·최근 기록·브랜치가 나옵니다.
 - **＋ 새 작업**: 지금 층의 프로젝트에서 Claude 세션을 시작합니다. git 저장소면 세션 전용 브랜치(`office/…`)와 작업 폴더를 만들어 그 안에서 일하고, 턴마다 커밋, 10분 쉬면 push합니다(출하 트럭). 웹에서 시작한 세션에는 패널에서 이어서 메시지를 보내거나 중단할 수 있습니다.
+- **여러 Claude 계정**: 상단 "👤 계정" 카드에서 계정별 구독(Max 5x 등)·한도 상태를 보고, 한도에 걸렸을 때 자동/수동 전환을 고릅니다.
+  ```bash
+  npm run account:add second     # ~/.ai-office/accounts/second (대화 기록 폴더는 기본 계정과 공유)
+  npm run account:login second   # 브라우저 로그인
+  npm run account:list
+  ```
+  자동 전환이면 웹에서 시작한 세션이 한도에 걸릴 때 다음 계정으로 같은 세션을 이어갑니다.
 - 다른 웹사이트가 API를 호출하지 못하도록, 쓰기 요청은 서버가 시작할 때마다 새로 만드는 토큰과 Origin 검사를 거칩니다.
 
 | 명령 | 설명 |
@@ -40,12 +47,13 @@ npm start               # UI 빌드 + 서버 실행 → http://127.0.0.1:4848
 
 ```
 server/   index.ts (HTTP + SSE), sessions.ts (hook 이벤트 → 상태/구역/레벨/견습생), store.ts (SQLite), hook.mjs (Claude hook)
-          floors.ts (층=프로젝트), runner.ts (웹에서 claude 실행), gitops.ts (worktree·커밋·push·비밀정보 검사), security.ts
+          floors.ts (층=프로젝트), runner.ts (웹에서 claude 실행·계정 전환), gitops.ts (worktree·커밋·push·비밀정보 검사),
+          accounts.ts (계정·한도), security.ts
 web/      Vite + PixiJS 화면 (src/office.ts 층, character.ts 농부·견습생, layout.ts 자리·경로,
-          floorbar.ts 층 선택, panel.ts 상세 패널, launch.ts 새 작업)
+          floorbar.ts 층 선택, panel.ts 상세 패널, launch.ts 새 작업, accounts.ts 계정 카드)
 shared/   서버와 화면이 함께 쓰는 타입
 art/      Blender 원본, 모델 생성 스크립트, 스프라이트 렌더 파이프라인
-scripts/  hook 설치, 개발 실행, 데모
+scripts/  hook 설치, 계정 관리(accounts.mjs), 개발 실행, 데모
 ```
 
 ## 아트 다시 렌더

@@ -11,7 +11,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { FloorView, ServerMessage, SessionView } from "../shared/types.ts";
+import type { FloorView, ServerMessage, SessionView, SwitchMode } from "../shared/types.ts";
+import { Accounts } from "./accounts.ts";
 import { Floors } from "./floors.ts";
 import type { Resolver } from "./floors.ts";
 import { gitInfo, projectKey, unpushedCount } from "./gitops.ts";
@@ -38,7 +39,8 @@ const gitResolver: Resolver = async (cwd) => {
 };
 const floors = new Floors(store, gitResolver);
 const guard = new Guard(PORT, OFFICE_HOME);
-const runner = new Runner({ floors, sessions, store, home: OFFICE_HOME });
+const accounts = new Accounts(store, OFFICE_HOME);
+const runner = new Runner({ floors, sessions, store, accounts, home: OFFICE_HOME });
 const clients = new Set<http.ServerResponse>();
 
 function broadcast(msg: ServerMessage) {
@@ -57,6 +59,19 @@ sessions.onChange((s) => {
 });
 floors.onChange((list: FloorView[]) => broadcast({ type: "floors", floors: list }));
 setInterval(() => sessions.tick(), 30_000).unref();
+
+const accountsMessage = (): ServerMessage => ({ type: "accounts", mode: accounts.mode, accounts: accounts.list(sessions.list()) });
+let accountsTimer: NodeJS.Timeout | null = null;
+/** Account list changes with sessions (counts) and limits; coalesce bursts of hook events. */
+function pushAccounts() {
+  if (accountsTimer) return;
+  accountsTimer = setTimeout(() => {
+    accountsTimer = null;
+    broadcast(accountsMessage());
+  }, 500);
+}
+sessions.onChange(() => pushAccounts());
+setInterval(pushAccounts, 60_000).unref();
 
 /** Put the session on its project's floor once the project of its cwd is known. */
 async function placeOnFloor(id: string, cwd: string) {
@@ -115,17 +130,37 @@ export function route(method: string, pattern: string, write: boolean, handler: 
 
 route("POST", "/api/hook", false, async (req, res) => {
   if (guard.isBrowser(req)) return json(res, 403, { error: "hook endpoint is for Claude Code only" });
-  const payload = JSON.parse(await readBody(req)) as HookPayload;
+  const payload = JSON.parse(await readBody(req)) as HookPayload & { office_config_dir?: string | null; message?: string };
   res.writeHead(204).end();
   const now = Date.now();
   if (payload?.session_id && payload.hook_event_name) {
     store.logEvent(payload.session_id, payload.hook_event_name, payload.tool_name ?? null, payload.cwd ?? null, now);
     const s = sessions.handle(payload, now);
     if (!s) return;
+    const account = accounts.nameForConfigDir(payload.office_config_dir);
+    if (!runner.meta(s.id) && s.account !== account) sessions.patch(s.id, { account });
     const managed = runner.view(s.id);
     if (managed && (s.floor !== managed.floor || !s.managed)) sessions.patch(s.id, managed);
     else if (payload.cwd && (payload.hook_event_name === "SessionStart" || !floors.get(s.floor))) {
       void placeOnFloor(s.id, payload.cwd);
+    }
+    const ev = payload.hook_event_name;
+    if (ev === "StopFailure" && payload.error_type === "rate_limit") {
+      // usage limit: mark the account; web sessions switch account (auto) or rest (manual)
+      if (managed) runner.handleLimit(s.id, payload.message);
+      else accounts.markLimited(s.account ?? account, payload.message);
+      pushAccounts();
+    }
+    if (ev === "Notification" && payload.notification_type === "quota_auto_resume_fired") {
+      accounts.clearLimit(s.account ?? account);
+      pushAccounts();
+    }
+    if (ev === "Stop") {
+      // a finished turn proves the account works again
+      if (accounts.limitedUntil(s.account ?? account)) {
+        accounts.clearLimit(s.account ?? account);
+        pushAccounts();
+      }
     }
     if (payload.hook_event_name === "Stop") {
       if (managed) void runner.afterTurn(s.id);
@@ -138,6 +173,7 @@ route("GET", "/api/events", false, (req, res) => {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   const hello: ServerMessage = { type: "snapshot", sessions: sessions.list(), floors: floors.list() };
   res.write(`data: ${JSON.stringify(hello)}\n\n`);
+  res.write(`data: ${JSON.stringify(accountsMessage())}\n\n`);
   clients.add(res);
   const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
   req.on("close", () => {
@@ -166,6 +202,20 @@ route("POST", "/api/sessions/:id/stop", true, (_req, res, [id]) => {
 route("POST", "/api/sessions/:id/push", true, async (_req, res, [id]) => {
   json(res, 200, await runner.pushNow(decodeURIComponent(id)));
 });
+route("POST", "/api/sessions/:id/switch", true, async (req, res, [id]) => {
+  const body = JSON.parse(await readBody(req)) as { account?: string };
+  runner.switchAccount(decodeURIComponent(id), body.account ?? "");
+  pushAccounts();
+  json(res, 200, { ok: true });
+});
+route("GET", "/api/accounts", false, (_req, res) => json(res, 200, accountsMessage()));
+route("POST", "/api/accounts/mode", true, async (req, res) => {
+  const body = JSON.parse(await readBody(req)) as { mode?: SwitchMode };
+  if (body.mode !== "auto" && body.mode !== "manual") return json(res, 400, { error: "mode must be auto or manual" });
+  accounts.setMode(body.mode);
+  pushAccounts();
+  json(res, 200, { ok: true });
+});
 route("GET", "/api/sessions/:id/events", false, (_req, res, [id]) => json(res, 200, store.events(decodeURIComponent(id))));
 
 const server = http.createServer(async (req, res) => {
@@ -191,4 +241,4 @@ server.listen(PORT, HOST, () => {
   console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions, ${floors.list().length} floors)`);
 });
 
-export { floors, guard, json, readBody, runner, sessions, store };
+export { accounts, floors, guard, json, readBody, runner, sessions, store };

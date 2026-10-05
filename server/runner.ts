@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { SessionView } from "../shared/types.ts";
+import type { Accounts } from "./accounts.ts";
 import type { Floors } from "./floors.ts";
 import { branchName, commitAll, createWorktree, gitInfo, push, slugify, unpushedCount } from "./gitops.ts";
 import type { Sessions } from "./sessions.ts";
@@ -27,7 +28,11 @@ export interface ManagedMeta {
   title: string;
   /** prompt of the current turn, used for its commit message */
   lastPrompt?: string;
+  /** Claude account (config dir) the session runs on */
+  account?: string;
 }
+
+const CONTINUE_PROMPT = "사용량 한도 때문에 Claude 계정을 바꿨어요. 하던 작업을 이어서 진행해 주세요.";
 
 const AUTO_PUSH_MS = Number(process.env.AI_OFFICE_AUTO_PUSH_MS ?? 10 * 60_000);
 const CLAUDE = process.env.AI_OFFICE_CLAUDE ?? "claude";
@@ -49,12 +54,20 @@ export class Runner {
   private floors: Floors;
   private sessions: Sessions;
   private store: Store;
+  private accounts: Accounts;
   private worktreeBase: string;
+  /** a limit was already handled for this run (stdout result and StopFailure hook both report it) */
+  private limitHandled = new Set<string>();
 
-  constructor(deps: { floors: Floors; sessions: Sessions; store: Store; home: string }) {
+  /** command (+ leading args) used to run claude; tests pass a fake */
+  private claude: string[];
+
+  constructor(deps: { floors: Floors; sessions: Sessions; store: Store; accounts: Accounts; home: string; claude?: string[] }) {
+    this.claude = deps.claude ?? [CLAUDE];
     this.floors = deps.floors;
     this.sessions = deps.sessions;
     this.store = deps.store;
+    this.accounts = deps.accounts;
     this.worktreeBase = path.join(deps.home, "worktrees");
     for (const m of this.store.loadManaged()) this.metas.set(m.id, m as ManagedMeta);
   }
@@ -70,7 +83,7 @@ export class Runner {
   /** Fields a managed session always carries (applied when its hooks create / update it). */
   view(id: string): Partial<SessionView> | null {
     const m = this.metas.get(id);
-    return m ? { managed: true, floor: m.floor, project: m.project, branch: m.branch } : null;
+    return m ? { managed: true, floor: m.floor, project: m.project, branch: m.branch, account: m.account ?? null } : null;
   }
 
   async launch(opts: { floor: string; prompt: string; mode: PermissionMode }): Promise<ManagedMeta> {
@@ -80,6 +93,8 @@ export class Runner {
     if (!prompt) throw new Error("빈 지시는 보낼 수 없어요");
     if (!PERMISSION_MODES.includes(opts.mode)) throw new Error("unknown permission mode");
 
+    const account = this.accounts.pickAvailable();
+    if (!account) throw new Error(this.allLimitedMessage());
     const id = crypto.randomUUID();
     const s = this.sessions.ensure(id, floor.cwd);
     let cwd = floor.cwd;
@@ -92,7 +107,8 @@ export class Runner {
       cwd = await createWorktree(info.root, branch, this.worktreeBase);
       await this.excludeToolCaches(cwd);
     }
-    const meta: ManagedMeta = { id, floor: floor.key, project: floor.name, cwd, branch, mode: opts.mode, title: prompt.split("\n")[0].slice(0, 72) };
+    const meta: ManagedMeta = { id, floor: floor.key, project: floor.name, cwd, branch, mode: opts.mode, account,
+      title: prompt.split("\n")[0].slice(0, 72) };
     this.metas.set(id, meta);
     this.store.saveManaged(meta);
     this.sessions.patch(id, { ...this.view(id)!, cwd, lastError: null });
@@ -122,8 +138,75 @@ export class Runner {
     if (!text.trim()) throw new Error("빈 메시지는 보낼 수 없어요");
     this.clearPushTimer(id);
     m.lastPrompt = text.trim();
+    if (!m.account || this.accounts.limitedUntil(m.account)) {
+      // the session's account is limited: continue on another one (or tell the user)
+      const next = this.accounts.pickAvailable();
+      if (!next) throw new Error(this.allLimitedMessage());
+      m.account = next;
+      this.sessions.patch(id, { account: next });
+    }
     this.store.saveManaged(m);
     this.run(m, ["--resume", id], text.trim());
+  }
+
+  allLimitedMessage(): string {
+    const t = this.accounts.nextFree();
+    const at = t ? new Date(t).toTimeString().slice(0, 5) : null;
+    return `쓸 수 있는 Claude 계정이 없어요 (모두 한도${at ? `, ${at}부터 가능` : ""}). 계정 추가: npm run account:add <이름>`;
+  }
+
+  /**
+   * The session's account hit its usage limit. Auto mode: resume the same session on the next free
+   * account. Manual mode (or nothing free): rest in the lounge until the user picks an account.
+   */
+  handleLimit(id: string, message?: string | null) {
+    const m = this.metas.get(id);
+    const s = this.sessions.get(id);
+    const account = m?.account ?? s?.account ?? "default";
+    const until = this.accounts.markLimited(account, message);
+    if (!m || this.limitHandled.has(id)) return;
+    this.limitHandled.add(id);
+    const at = new Date(until).toTimeString().slice(0, 5);
+    const next = this.accounts.mode === "auto" ? this.accounts.pickAvailable([account]) : null;
+    if (next && !this.procs.has(id)) {
+      m.account = next;
+      this.store.saveManaged(m);
+      this.sessions.patch(id, { account: next, bubble: `한도 → ${next} 계정으로 교대`, lastError: null });
+      this.run(m, ["--resume", id], CONTINUE_PROMPT);
+      return;
+    }
+    if (next) {
+      // the limited run is still shutting down: switch as soon as it exits
+      this.pendingSwitch.set(id, next);
+      return;
+    }
+    this.sessions.patch(id, {
+      state: "resting", zone: "lounge", bubble: "사용량 한도 도달",
+      lastError: this.accounts.mode === "manual"
+        ? `${account} 계정이 ${at}까지 한도예요. 패널에서 다른 계정을 골라 이어가세요.`
+        : this.allLimitedMessage(),
+    });
+  }
+
+  private pendingSwitch = new Map<string, string>();
+
+  /** Continue a session on another account: managed sessions resume in place, terminal sessions are adopted. */
+  switchAccount(id: string, account: string) {
+    if (this.accounts.limitedUntil(account)) throw new Error(`${account} 계정은 지금 한도예요`);
+    if (!this.accounts.dirs().some((a) => a.name === account)) throw new Error("없는 계정이에요");
+    if (this.procs.has(id)) throw new Error("아직 작업 중이에요. 중단한 뒤에 바꿔 주세요");
+    let m = this.metas.get(id);
+    if (!m) {
+      const s = this.sessions.get(id);
+      if (!s?.cwd) throw new Error("세션을 찾을 수 없어요");
+      // adopt a terminal session: same folder, no session branch (it works on the user's branch)
+      m = { id, floor: s.floor, project: s.project, cwd: s.cwd, branch: null, mode: "auto", title: "터미널 세션 인수인계" };
+      this.metas.set(id, m);
+    }
+    m.account = account;
+    this.store.saveManaged(m);
+    this.sessions.patch(id, { ...this.view(id)!, lastError: null, bubble: `${account} 계정으로 이어가기` });
+    this.run(m, ["--resume", id], CONTINUE_PROMPT);
   }
 
   stop(id: string) {
@@ -143,10 +226,16 @@ export class Runner {
     const args = ["-p", ...sessionArgs, "--output-format", "stream-json", "--verbose", "--permission-mode", m.mode];
     if (m.mode === "bypassPermissions") args.push("--dangerously-skip-permissions");
     args.push(prompt);
-    const child = spawn(CLAUDE, args, {
-      cwd: m.cwd, windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"],
+    const env = { ...process.env };
+    const configDir = m.account ? this.accounts.configDir(m.account) : undefined;
+    if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
+    else delete env.CLAUDE_CONFIG_DIR;
+    const [cmd, ...pre] = this.claude;
+    const child = spawn(cmd, [...pre, ...args], {
+      cwd: m.cwd, env, windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"],
     });
     this.procs.set(m.id, child);
+    this.limitHandled.delete(m.id);
     let buf = "";
     let err = "";
     child.stdout?.setEncoding("utf8");
@@ -160,7 +249,9 @@ export class Runner {
         try {
           const ev = JSON.parse(line) as { type?: string; is_error?: boolean; result?: string; subtype?: string };
           if (ev.type === "result" && ev.is_error) {
-            this.sessions.patch(m.id, { lastError: String(ev.result ?? ev.subtype ?? "error").slice(0, 200) });
+            const text = String(ev.result ?? ev.subtype ?? "error");
+            if (/usage limit|rate limit|quota|limit reached|resets?\s/i.test(text)) this.handleLimit(m.id, text);
+            else this.sessions.patch(m.id, { lastError: text.slice(0, 200) });
           }
         } catch {
           // not JSON (progress noise) - ignore
@@ -175,6 +266,15 @@ export class Runner {
     });
     child.on("exit", (code) => {
       this.procs.delete(m.id);
+      const next = this.pendingSwitch.get(m.id);
+      if (next) {
+        this.pendingSwitch.delete(m.id);
+        m.account = next;
+        this.store.saveManaged(m);
+        this.sessions.patch(m.id, { account: next, bubble: `한도 → ${next} 계정으로 교대`, lastError: null });
+        this.run(m, ["--resume", m.id], CONTINUE_PROMPT);
+        return;
+      }
       if (code && err.trim()) this.sessions.patch(m.id, { lastError: err.trim().split("\n").pop()!.slice(0, 200) });
     });
   }

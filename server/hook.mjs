@@ -12,6 +12,14 @@ process.stdin.setEncoding("utf8");
 process.stdin.on("data", (c) => (body += c));
 process.stdin.on("end", () => {
   if (!body.trim()) process.exit(0);
+  try {
+    // which Claude account (config dir) this session runs on
+    const payload = JSON.parse(body);
+    payload.office_config_dir = process.env.CLAUDE_CONFIG_DIR ?? null;
+    body = JSON.stringify(payload);
+  } catch {
+    // forward as is
+  }
   const req = http.request(
     { host: "127.0.0.1", port: PORT, path: "/api/hook", method: "POST", timeout: TIMEOUT_MS,
       headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body) } },

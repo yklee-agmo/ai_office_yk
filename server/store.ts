@@ -23,6 +23,7 @@ export class Store {
         tool TEXT, cwd TEXT, ts INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS events_session ON events(session_id, ts);
       CREATE TABLE IF NOT EXISTS managed (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS floors (
         key TEXT PRIMARY KEY, name TEXT NOT NULL, cwd TEXT NOT NULL, number INTEGER NOT NULL);
     `);
@@ -50,6 +51,15 @@ export class Store {
 
   loadFloors(): FloorView[] {
     return this.db.prepare("SELECT key, name, cwd, number FROM floors ORDER BY number").all() as unknown as FloorView[];
+  }
+
+  getSetting(key: string): string | null {
+    const row = this.db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
+    return row?.value ?? null;
+  }
+
+  setSetting(key: string, value: string) {
+    this.db.prepare("INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)").run(key, value);
   }
 
   /** Web-launched session metadata (worktree, branch, mode) - survives server restarts. */

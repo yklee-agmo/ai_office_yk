@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "AI Office - Claude Code sessions as farmers on an isometric office floor",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "server": "node server/index.ts",
     "web": "vite",
@@ -15,7 +17,11 @@
     "hooks:uninstall": "node scripts/hooks.mjs uninstall",
     "hooks:status": "node scripts/hooks.mjs status",
     "typecheck": "tsc --noEmit",
-    "test": "node --test server/*.test.ts web/src/*.test.ts"
+    "test": "node --test server/*.test.ts web/src/*.test.ts scripts/*.test.mjs",
+    "account:add": "node scripts/accounts.mjs add",
+    "account:login": "node scripts/accounts.mjs login",
+    "account:list": "node scripts/accounts.mjs list",
+    "account:remove": "node scripts/accounts.mjs remove"
   },
   "devDependencies": {
     "pixi.js": "^8.6.0",

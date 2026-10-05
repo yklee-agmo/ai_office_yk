@@ -62,7 +62,29 @@ export interface SessionView {
   shipping?: "idle" | "shipping" | "shipped" | "stuck";
   /** last git / launch error shown in the panel */
   lastError?: string | null;
+  /** Claude account the session runs on (AccountView.name), when known */
+  account?: string | null;
 }
+
+/** A Claude Code account = one config dir (CLAUDE_CONFIG_DIR). "default" is ~/.claude. */
+export interface AccountView {
+  name: string;
+  configDir: string;
+  isDefault: boolean;
+  /** credentials file present */
+  loggedIn: boolean;
+  /** "max", "pro", ... from the credentials (null when unknown) */
+  subscription: string | null;
+  /** e.g. "default_claude_max_5x" */
+  tier: string | null;
+  email: string | null;
+  /** usage limit hit: unusable until this time (ms epoch) */
+  limitedUntil: number | null;
+  /** live sessions currently on this account */
+  sessions: number;
+}
+
+export type SwitchMode = "auto" | "manual";
 
 /** One floor of the office = one project. */
 export interface FloorView {
@@ -78,6 +100,7 @@ export interface FloorView {
 export type ServerMessage =
   | { type: "snapshot"; sessions: SessionView[]; floors: FloorView[] }
   | { type: "floors"; floors: FloorView[] }
+  | { type: "accounts"; mode: SwitchMode; accounts: AccountView[] }
   | { type: "session"; session: SessionView }
   | { type: "removed"; id: string };
 

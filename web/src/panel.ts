@@ -10,10 +10,15 @@ export interface PanelApi {
   sendMessage?(sessionId: string, text: string): Promise<void>;
   stop?(sessionId: string): Promise<void>;
   push?(sessionId: string): Promise<void>;
+  /** continue the session on another Claude account */
+  switchAccount?(sessionId: string, account: string): Promise<void>;
+  /** account choices for the picker (see accounts.ts accountOptions) */
+  accountOptions?(current: string | null): { name: string; label: string; disabled: boolean }[];
 }
 
 /** Fields the server may add later; read defensively. */
-type WideSession = SessionView & { branch?: string; unpushed?: number; managed?: boolean; shipping?: string };
+type WideSession = SessionView & { branch?: string; unpushed?: number; managed?: boolean; shipping?: string;
+  account?: string | null; lastError?: string | null };
 
 const STATE_LABEL: Record<string, string> = {
   idle: "대기", thinking: "계획/대화", working: "작업 중", waiting: "확인 필요", done: "완료 후 대기",
@@ -95,10 +100,11 @@ export class DetailPanel {
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.current) this.close();
     });
-    // push button lives in the re-rendered body; delegate
+    // push / switch buttons live in the re-rendered body; delegate
     this.body.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
       if (t.closest(".dp-push")) void this.doPush(t.closest(".dp-push") as HTMLButtonElement);
+      if (t.closest(".dp-switch")) void this.doSwitch(t.closest(".dp-switch") as HTMLButtonElement);
     });
     host.appendChild(this.el);
   }
@@ -168,6 +174,9 @@ export class DetailPanel {
       parts.push(`<section class="dp-sec"><h3>견습생 ${s.apprentices.length}명</h3><ul class="dp-list">${items}</ul></section>`);
     }
 
+    if (s.lastError) parts.push(`<section class="dp-sec"><div class="dp-alert">⚠ ${esc(s.lastError)}</div></section>`);
+    parts.push(this.accountHtml(s));
+
     if (s.branch) {
       const n = typeof s.unpushed === "number" ? s.unpushed : 0;
       const pushBtn = this.api.push
@@ -178,6 +187,40 @@ export class DetailPanel {
 
     this.body.innerHTML = parts.join("");
     this.renderFoot(s);
+  }
+
+  private accountHtml(s: WideSession): string {
+    const current = s.account ?? "default";
+    let html = `<section class="dp-sec dp-acct"><h3>Claude 계정</h3><div>${esc(current)}</div>`;
+    const canSwitch = this.api.switchAccount && this.api.accountOptions && !ACTIVE_STATES.has(s.state)
+      && (s.state === "resting" || s.managed === true);
+    if (canSwitch) {
+      const opts = this.api.accountOptions!(current)
+        .filter((o) => o.name !== current)
+        .map((o) => `<option value="${esc(o.name)}"${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("");
+      if (opts) {
+        const warn = s.managed === true ? "" :
+          `<div class="dp-muted">터미널 세션을 웹으로 넘겨받아 이어가요. 터미널의 claude는 먼저 종료해 주세요.</div>`;
+        html += `<div class="dp-switch-row"><select class="dp-acct-sel">${opts}</select>` +
+          `<button class="dp-btn dp-switch" type="button">이 계정으로 이어하기</button></div>${warn}` +
+          `<span class="dp-err dp-switch-err"></span>`;
+      }
+    }
+    return html + `</section>`;
+  }
+
+  private async doSwitch(btn: HTMLButtonElement): Promise<void> {
+    const id = this.sessionId;
+    const sel = this.body.querySelector<HTMLSelectElement>(".dp-acct-sel");
+    const err = this.body.querySelector<HTMLElement>(".dp-switch-err");
+    if (!id || !sel?.value || !this.api.switchAccount) return;
+    btn.disabled = true;
+    try {
+      await this.api.switchAccount(id, sel.value);
+    } catch (e) {
+      if (err) err.textContent = `전환 실패: ${errMsg(e)}`;
+      btn.disabled = false;
+    }
   }
 
   private levelHtml(s: WideSession): string {

@@ -359,7 +359,7 @@ office/1007-sensor-data-cleanup-gamja
 | A4 ✅ | 출하 트럭(성공·진흙), 게시판, 배지·말풍선·⚠ 아이콘, 회색 층(다른 PC) 표현 | 연출 소품 |
 | P0 ✅ | Node 서버 + hook 수신 + 단일 층 오피스, 캐릭터 상태 이동, 경험치 집계 + 숙련도, 견습생 등장/퇴장 | 터미널 세션이 오피스에 보임 |
 | P1 ✅ | 다중 층(프로젝트), 캐릭터 상세 패널, 웹에서 세션 실행/메시지, git 자동화 (세션 브랜치, 커밋/push, 안전장치) | 웹에서 작업 지시 + 결과 자동 push |
-| P2 | 다중 계정, Max 확인, 한도 감지, 자동/수동 전환 + resume | 끊김 없는 이어하기 |
+| P2 ✅ | 다중 계정, Max 확인, 한도 감지, 자동/수동 전환 + resume | 끊김 없는 이어하기 |
 | P3 | 장기 기억 (요약 + history 기록 + memory.md 생성/주입 + FTS5 검색 + 새 PC에서 재구성), 노션 기록 (연동 확인, 규칙 확인, 대기열) | 프로젝트 맥락 유지 + 노션 보고 |
 | P4 | PC별 프로젝트 목록(git registry), LAN 피어 연결, 원격 실행, 층 합치기, Ubuntu 화면 없는 서버 모드 | 다른 PC 작업 파악·제어 |
 | P5 | 실사용 후 아트 보정 (바뀐 상태·연출 반영, 다시 렌더) | 완성도 |
@@ -384,10 +384,20 @@ office/1007-sensor-data-cleanup-gamja
 - 보안: 쓰기 API는 서버 시작마다 바뀌는 토큰 + 허용된 Origin 필요, hook 엔드포인트는 브라우저 요청 거부.
 - 아직 안 한 것: PR 생성/병합 버튼, 작업 브랜치 정리(worktree 삭제), 견습생 결과를 출하 트럭에 싣는 연출.
 
+### P2 구현 메모
+- 계정 = 설정 폴더. 기본 계정은 `~/.claude`, 추가 계정은 `~/.ai-office/accounts/<이름>` (`npm run account:add/login/list/remove`).
+  추가 계정의 `projects/`는 기본 계정 폴더로 연결되어, 어느 계정에서든 같은 세션을 `--resume`할 수 있다.
+- hook이 `CLAUDE_CONFIG_DIR`을 함께 보내서, 터미널 세션도 어느 계정인지 안다.
+- 한도 감지: hook `StopFailure(error_type=rate_limit)` + 웹 세션 출력의 한도 메시지. 메시지의 `resets 3pm` 같은 시각을 읽고, 없으면 5시간으로 본다.
+  `quota_auto_resume_fired` 알림이나 그 계정의 턴 완료(Stop)가 오면 한도를 해제한다.
+- 자동 전환: 웹 세션은 다음 계정으로 같은 세션을 `--resume`해 이어간다. 수동 전환: 휴게실에서 쉬며, 패널에서 계정을 고르면 이어간다.
+  터미널 세션은 패널에서 "이 계정으로 이어하기"를 누르면 웹으로 넘겨받는다(터미널의 claude는 먼저 종료).
+- 아직 안 한 것: 한도 도달 이메일 알림(4.8, SMTP 설정 필요), 휴게실 "교대" 연출 애니메이션.
+
 ## 7. 미결정 / 검증 필요
-- [ ] 자격증명에서 Max 구독 판별 가능 여부 (실측)
+- [x] 자격증명에서 Max 구독 판별 가능 여부 → `.credentials.json`의 `claudeAiOauth.subscriptionType`(max) / `rateLimitTier`(default_claude_max_5x)로 판별 (토큰은 읽지 않음)
 - [ ] usage limit 메시지 포맷과 리셋 시각 파싱 (실측) — hook `StopFailure`의 `error_type: "rate_limit"`으로 한도 도달은 감지됨(P0 반영), 리셋 시각은 미확인
-- [ ] Windows junction / Ubuntu 심볼릭 링크로 projects 폴더를 공유할 때의 안정성
+- [x] Windows junction / Ubuntu 심볼릭 링크로 projects 폴더 공유 → account:add가 생성, 제거 시 링크만 끊고 원본 대화 기록은 보존 (테스트로 확인)
 - [ ] 숙련도 기준값 (시간, 도구 호출 수, 토큰 비중) 확정
 - [x] 내장 `node:sqlite`의 FTS5 지원 여부 → Node 24에서 동작 확인
 - [ ] `.office/` 폴더를 작업 프로젝트 레포에 커밋할지 프로젝트별로 선택하는 방식

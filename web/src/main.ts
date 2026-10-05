@@ -1,5 +1,6 @@
 import { Application } from "pixi.js";
-import type { FloorView, ServerMessage, SessionView } from "../../shared/types.ts";
+import type { AccountView, FloorView, ServerMessage, SessionView } from "../../shared/types.ts";
+import { AccountsPanel, accountOptions } from "./accounts.ts";
 import { loadArt } from "./assets.ts";
 import { FloorBar } from "./floorbar.ts";
 import { LaunchDialog } from "./launch.ts";
@@ -51,7 +52,13 @@ async function main() {
     sendMessage: async (id, text) => void (await api.post(`/api/sessions/${sid(id)}/message`, { text })),
     stop: async (id) => void (await api.post(`/api/sessions/${sid(id)}/stop`)),
     push: async (id) => void (await api.post(`/api/sessions/${sid(id)}/push`)),
+    switchAccount: async (id, account) => void (await api.post(`/api/sessions/${sid(id)}/switch`, { account })),
+    accountOptions: (current) => accountOptions(accountList, current),
   };
+  let accountList: AccountView[] = [];
+  const accountsPanel = new AccountsPanel($("accounts"), {
+    setMode: async (mode) => void (await api.post("/api/accounts/mode", { mode })),
+  });
   const panel = new DetailPanel(document.body, panelApi);
   office.onSelect = (s) => panel.show(s);
 
@@ -106,6 +113,9 @@ async function main() {
     } else if (msg.type === "floors") {
       floors = msg.floors;
       choose();
+    } else if (msg.type === "accounts") {
+      accountList = msg.accounts;
+      accountsPanel.update(msg.mode, msg.accounts);
     } else if (msg.type === "session") onSession(msg.session);
     else if (msg.type === "removed") {
       office.remove(msg.id);

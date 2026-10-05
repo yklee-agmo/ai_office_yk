@@ -1,0 +1,109 @@
+{
+ "frames": {
+  "crew_flag_wave_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 128
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 128
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 128
+   },
+   "anchor": {
+    "x": 0.4166666666666667,
+    "y": 0.90625
+   }
+  },
+  "crew_flag_wave_1": {
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 96,
+    "h": 128
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 128
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 128
+   },
+   "anchor": {
+    "x": 0.4166666666666667,
+    "y": 0.90625
+   }
+  },
+  "crew_flag_wave_2": {
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 96,
+    "h": 128
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 128
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 128
+   },
+   "anchor": {
+    "x": 0.4166666666666667,
+    "y": 0.90625
+   }
+  },
+  "crew_flag_wave_3": {
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 96,
+    "h": 128
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 128
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 128
+   },
+   "anchor": {
+    "x": 0.4166666666666667,
+    "y": 0.90625
+   }
+  }
+ },
+ "animations": {
+  "crew_flag_wave": [
+   "crew_flag_wave_0",
+   "crew_flag_wave_1",
+   "crew_flag_wave_2",
+   "crew_flag_wave_3"
+  ]
+ },
+ "meta": {
+  "image": "crew_flag.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 384,
+   "h": 128
+  },
+  "scale": "1"
+ }
+}

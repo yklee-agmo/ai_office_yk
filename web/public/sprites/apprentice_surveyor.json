@@ -1,0 +1,2255 @@
+{
+ "frames": {
+  "apprentice_surveyor_idle_sw_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_sw_1": {
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_sw_2": {
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_sw_3": {
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_se_0": {
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_se_1": {
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_se_2": {
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_se_3": {
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_ne_0": {
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_ne_1": {
+   "frame": {
+    "x": 864,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_ne_2": {
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_ne_3": {
+   "frame": {
+    "x": 1056,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_nw_0": {
+   "frame": {
+    "x": 1152,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_nw_1": {
+   "frame": {
+    "x": 1248,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_nw_2": {
+   "frame": {
+    "x": 1344,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_idle_nw_3": {
+   "frame": {
+    "x": 1440,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_sw_0": {
+   "frame": {
+    "x": 0,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_sw_1": {
+   "frame": {
+    "x": 96,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_sw_2": {
+   "frame": {
+    "x": 192,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_sw_3": {
+   "frame": {
+    "x": 288,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_sw_4": {
+   "frame": {
+    "x": 384,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_sw_5": {
+   "frame": {
+    "x": 480,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_se_0": {
+   "frame": {
+    "x": 576,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_se_1": {
+   "frame": {
+    "x": 672,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_se_2": {
+   "frame": {
+    "x": 768,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_se_3": {
+   "frame": {
+    "x": 864,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_se_4": {
+   "frame": {
+    "x": 960,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_se_5": {
+   "frame": {
+    "x": 1056,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_ne_0": {
+   "frame": {
+    "x": 1152,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_ne_1": {
+   "frame": {
+    "x": 1248,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_ne_2": {
+   "frame": {
+    "x": 1344,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_ne_3": {
+   "frame": {
+    "x": 1440,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_ne_4": {
+   "frame": {
+    "x": 1536,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_ne_5": {
+   "frame": {
+    "x": 1632,
+    "y": 112,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_nw_0": {
+   "frame": {
+    "x": 0,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_nw_1": {
+   "frame": {
+    "x": 96,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_nw_2": {
+   "frame": {
+    "x": 192,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_nw_3": {
+   "frame": {
+    "x": 288,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_nw_4": {
+   "frame": {
+    "x": 384,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_walk_nw_5": {
+   "frame": {
+    "x": 480,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_sw_0": {
+   "frame": {
+    "x": 576,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_sw_1": {
+   "frame": {
+    "x": 672,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_sw_2": {
+   "frame": {
+    "x": 768,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_sw_3": {
+   "frame": {
+    "x": 864,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_sw_4": {
+   "frame": {
+    "x": 960,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_sw_5": {
+   "frame": {
+    "x": 1056,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_sw_6": {
+   "frame": {
+    "x": 1152,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_sw_7": {
+   "frame": {
+    "x": 1248,
+    "y": 224,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_se_0": {
+   "frame": {
+    "x": 0,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_se_1": {
+   "frame": {
+    "x": 96,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_se_2": {
+   "frame": {
+    "x": 192,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_se_3": {
+   "frame": {
+    "x": 288,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_se_4": {
+   "frame": {
+    "x": 384,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_se_5": {
+   "frame": {
+    "x": 480,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_se_6": {
+   "frame": {
+    "x": 576,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_se_7": {
+   "frame": {
+    "x": 672,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_ne_0": {
+   "frame": {
+    "x": 768,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_ne_1": {
+   "frame": {
+    "x": 864,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_ne_2": {
+   "frame": {
+    "x": 960,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_ne_3": {
+   "frame": {
+    "x": 1056,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_ne_4": {
+   "frame": {
+    "x": 1152,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_ne_5": {
+   "frame": {
+    "x": 1248,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_ne_6": {
+   "frame": {
+    "x": 1344,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_ne_7": {
+   "frame": {
+    "x": 1440,
+    "y": 336,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_nw_0": {
+   "frame": {
+    "x": 0,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_nw_1": {
+   "frame": {
+    "x": 96,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_nw_2": {
+   "frame": {
+    "x": 192,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_nw_3": {
+   "frame": {
+    "x": 288,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_nw_4": {
+   "frame": {
+    "x": 384,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_nw_5": {
+   "frame": {
+    "x": 480,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_nw_6": {
+   "frame": {
+    "x": 576,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_work_nw_7": {
+   "frame": {
+    "x": 672,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_sw_0": {
+   "frame": {
+    "x": 768,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_sw_1": {
+   "frame": {
+    "x": 864,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_sw_2": {
+   "frame": {
+    "x": 960,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_sw_3": {
+   "frame": {
+    "x": 1056,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_sw_4": {
+   "frame": {
+    "x": 1152,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_sw_5": {
+   "frame": {
+    "x": 1248,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_se_0": {
+   "frame": {
+    "x": 1344,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_se_1": {
+   "frame": {
+    "x": 1440,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_se_2": {
+   "frame": {
+    "x": 1536,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_se_3": {
+   "frame": {
+    "x": 1632,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_se_4": {
+   "frame": {
+    "x": 1728,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_se_5": {
+   "frame": {
+    "x": 1824,
+    "y": 448,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_ne_0": {
+   "frame": {
+    "x": 0,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_ne_1": {
+   "frame": {
+    "x": 96,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_ne_2": {
+   "frame": {
+    "x": 192,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_ne_3": {
+   "frame": {
+    "x": 288,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_ne_4": {
+   "frame": {
+    "x": 384,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_ne_5": {
+   "frame": {
+    "x": 480,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_nw_0": {
+   "frame": {
+    "x": 576,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_nw_1": {
+   "frame": {
+    "x": 672,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_nw_2": {
+   "frame": {
+    "x": 768,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_nw_3": {
+   "frame": {
+    "x": 864,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_nw_4": {
+   "frame": {
+    "x": 960,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  },
+  "apprentice_surveyor_deliver_nw_5": {
+   "frame": {
+    "x": 1056,
+    "y": 560,
+    "w": 96,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 112
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8928571428571429
+   }
+  }
+ },
+ "animations": {
+  "apprentice_surveyor_idle_sw": [
+   "apprentice_surveyor_idle_sw_0",
+   "apprentice_surveyor_idle_sw_1",
+   "apprentice_surveyor_idle_sw_2",
+   "apprentice_surveyor_idle_sw_3"
+  ],
+  "apprentice_surveyor_idle_se": [
+   "apprentice_surveyor_idle_se_0",
+   "apprentice_surveyor_idle_se_1",
+   "apprentice_surveyor_idle_se_2",
+   "apprentice_surveyor_idle_se_3"
+  ],
+  "apprentice_surveyor_idle_ne": [
+   "apprentice_surveyor_idle_ne_0",
+   "apprentice_surveyor_idle_ne_1",
+   "apprentice_surveyor_idle_ne_2",
+   "apprentice_surveyor_idle_ne_3"
+  ],
+  "apprentice_surveyor_idle_nw": [
+   "apprentice_surveyor_idle_nw_0",
+   "apprentice_surveyor_idle_nw_1",
+   "apprentice_surveyor_idle_nw_2",
+   "apprentice_surveyor_idle_nw_3"
+  ],
+  "apprentice_surveyor_walk_sw": [
+   "apprentice_surveyor_walk_sw_0",
+   "apprentice_surveyor_walk_sw_1",
+   "apprentice_surveyor_walk_sw_2",
+   "apprentice_surveyor_walk_sw_3",
+   "apprentice_surveyor_walk_sw_4",
+   "apprentice_surveyor_walk_sw_5"
+  ],
+  "apprentice_surveyor_walk_se": [
+   "apprentice_surveyor_walk_se_0",
+   "apprentice_surveyor_walk_se_1",
+   "apprentice_surveyor_walk_se_2",
+   "apprentice_surveyor_walk_se_3",
+   "apprentice_surveyor_walk_se_4",
+   "apprentice_surveyor_walk_se_5"
+  ],
+  "apprentice_surveyor_walk_ne": [
+   "apprentice_surveyor_walk_ne_0",
+   "apprentice_surveyor_walk_ne_1",
+   "apprentice_surveyor_walk_ne_2",
+   "apprentice_surveyor_walk_ne_3",
+   "apprentice_surveyor_walk_ne_4",
+   "apprentice_surveyor_walk_ne_5"
+  ],
+  "apprentice_surveyor_walk_nw": [
+   "apprentice_surveyor_walk_nw_0",
+   "apprentice_surveyor_walk_nw_1",
+   "apprentice_surveyor_walk_nw_2",
+   "apprentice_surveyor_walk_nw_3",
+   "apprentice_surveyor_walk_nw_4",
+   "apprentice_surveyor_walk_nw_5"
+  ],
+  "apprentice_surveyor_work_sw": [
+   "apprentice_surveyor_work_sw_0",
+   "apprentice_surveyor_work_sw_1",
+   "apprentice_surveyor_work_sw_2",
+   "apprentice_surveyor_work_sw_3",
+   "apprentice_surveyor_work_sw_4",
+   "apprentice_surveyor_work_sw_5",
+   "apprentice_surveyor_work_sw_6",
+   "apprentice_surveyor_work_sw_7"
+  ],
+  "apprentice_surveyor_work_se": [
+   "apprentice_surveyor_work_se_0",
+   "apprentice_surveyor_work_se_1",
+   "apprentice_surveyor_work_se_2",
+   "apprentice_surveyor_work_se_3",
+   "apprentice_surveyor_work_se_4",
+   "apprentice_surveyor_work_se_5",
+   "apprentice_surveyor_work_se_6",
+   "apprentice_surveyor_work_se_7"
+  ],
+  "apprentice_surveyor_work_ne": [
+   "apprentice_surveyor_work_ne_0",
+   "apprentice_surveyor_work_ne_1",
+   "apprentice_surveyor_work_ne_2",
+   "apprentice_surveyor_work_ne_3",
+   "apprentice_surveyor_work_ne_4",
+   "apprentice_surveyor_work_ne_5",
+   "apprentice_surveyor_work_ne_6",
+   "apprentice_surveyor_work_ne_7"
+  ],
+  "apprentice_surveyor_work_nw": [
+   "apprentice_surveyor_work_nw_0",
+   "apprentice_surveyor_work_nw_1",
+   "apprentice_surveyor_work_nw_2",
+   "apprentice_surveyor_work_nw_3",
+   "apprentice_surveyor_work_nw_4",
+   "apprentice_surveyor_work_nw_5",
+   "apprentice_surveyor_work_nw_6",
+   "apprentice_surveyor_work_nw_7"
+  ],
+  "apprentice_surveyor_deliver_sw": [
+   "apprentice_surveyor_deliver_sw_0",
+   "apprentice_surveyor_deliver_sw_1",
+   "apprentice_surveyor_deliver_sw_2",
+   "apprentice_surveyor_deliver_sw_3",
+   "apprentice_surveyor_deliver_sw_4",
+   "apprentice_surveyor_deliver_sw_5"
+  ],
+  "apprentice_surveyor_deliver_se": [
+   "apprentice_surveyor_deliver_se_0",
+   "apprentice_surveyor_deliver_se_1",
+   "apprentice_surveyor_deliver_se_2",
+   "apprentice_surveyor_deliver_se_3",
+   "apprentice_surveyor_deliver_se_4",
+   "apprentice_surveyor_deliver_se_5"
+  ],
+  "apprentice_surveyor_deliver_ne": [
+   "apprentice_surveyor_deliver_ne_0",
+   "apprentice_surveyor_deliver_ne_1",
+   "apprentice_surveyor_deliver_ne_2",
+   "apprentice_surveyor_deliver_ne_3",
+   "apprentice_surveyor_deliver_ne_4",
+   "apprentice_surveyor_deliver_ne_5"
+  ],
+  "apprentice_surveyor_deliver_nw": [
+   "apprentice_surveyor_deliver_nw_0",
+   "apprentice_surveyor_deliver_nw_1",
+   "apprentice_surveyor_deliver_nw_2",
+   "apprentice_surveyor_deliver_nw_3",
+   "apprentice_surveyor_deliver_nw_4",
+   "apprentice_surveyor_deliver_nw_5"
+  ]
+ },
+ "meta": {
+  "image": "apprentice_surveyor.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1920,
+   "h": 672
+  },
+  "scale": "1"
+ }
+}

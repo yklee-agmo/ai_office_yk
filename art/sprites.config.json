@@ -1,7 +1,7 @@
 {
   "pixelsPerMeter": 90.5097,
-  "camera": { "elevationDeg": 30, "azimuthDeg": 45, "distance": 20},
-  "directions": { "sw": 0, "se": 90, "ne": 180, "nw": 270},
+  "camera": { "elevationDeg": 30, "azimuthDeg": 45, "distance": 20 },
+  "directions": { "sw": 0, "se": 90, "ne": 180, "nw": 270 },
   "sprites": [
     {
       "name": "tile_grass",
@@ -31,9 +31,10 @@
         "walk": [101, 124, 6],
         "sit": [201, 248, 4],
         "jump": [301, 324, 8],
-        "water": { "frames": [401, 424, 8], "show": ["Farmer_HandCan", "Farmer_WaterDrops"]},
-        "memo": { "frames": [701, 724, 6], "show": ["Farmer_Pad", "Farmer_Pencil"]},
-        "coffee": { "frames": [1001, 1048, 6], "show": ["Farmer_Cup"]}
+        "water": { "frames": [401, 424, 8], "show": ["Farmer_HandCan", "Farmer_WaterDrops"] },
+        "memo": { "frames": [701, 724, 6], "show": ["Farmer_Pad", "Farmer_Pencil"] },
+        "coffee": { "frames": [1001, 1048, 6], "show": ["Farmer_Cup"] },
+        "supervise": [1501, 1548, 4]
       }
     },
     {
@@ -52,7 +53,8 @@
         "sit": [201, 248, 4],
         "jump": [301, 324, 8],
         "type": [801, 812, 6],
-        "sofa_mug": { "frames": [1101, 1148, 6], "show": ["Farmer_Mug"]}
+        "sofa_mug": { "frames": [1101, 1148, 6], "show": ["Farmer_Mug"] },
+        "supervise": [1501, 1548, 4]
       }
     },
     {
@@ -66,8 +68,8 @@
       "materials": { "Farmer_HatBand": "P_lv2_blue", "Farmer_Badge": "P_lv2_blue" },
       "hide": ["Farmer_Sprout", "Farmer_Sprout3", "Farmer_HandCan", "Farmer_WaterDrops", "Farmer_HandPickaxe", "Farmer_BenchPickaxe", "Farmer_Pad", "Farmer_Pencil", "Farmer_Cup", "Farmer_Mug"],
       "anims": {
-        "pickaxe": { "frames": [501, 524, 8], "show": ["Farmer_HandPickaxe"]},
-        "bench_rest": { "frames": [1301, 1348, 4], "show": ["Farmer_BenchPickaxe"]}
+        "pickaxe": { "frames": [501, 524, 8], "show": ["Farmer_HandPickaxe"] },
+        "bench_rest": { "frames": [1301, 1348, 4], "show": ["Farmer_BenchPickaxe"] }
       }
     },
     {
@@ -87,7 +89,8 @@
         "jump": [301, 324, 8],
         "type_pro": [901, 948, 8],
         "massage": [1201, 1212, 6],
-        "shade_rest": [1401, 1448, 4]
+        "shade_rest": [1401, 1448, 4],
+        "supervise": [1501, 1548, 4]
       }
     },
     {
@@ -101,7 +104,66 @@
       "directions": ["sw", "se", "ne", "nw"],
       "materials": { "Farmer_HatBand": "P_lv3_gold", "Farmer_Badge": "P_lv3_gold" },
       "hide": ["Farmer_Sprout", "Farmer_Sprout2", "Farmer_HandCan", "Farmer_WaterDrops", "Farmer_HandPickaxe", "Farmer_BenchPickaxe", "Farmer_Pad", "Farmer_Pencil", "Farmer_Cup", "Farmer_Mug"],
-      "anims": { "drive": [601, 624, 6]}
+      "anims": { "drive": [601, 624, 6] }
+    },
+    {
+      "name": "apprentice_scout",
+      "include": ["Scout"],
+      "rotate": "Scout",
+      "anchorObject": "Scout",
+      "size": [96, 112],
+      "anchorPx": [48, 100],
+      "directions": ["sw", "se", "ne", "nw"],
+      "tint": ["Scout_Bandana", "Scout_BandanaTail0", "Scout_BandanaTail1"],
+      "hide": ["Scout_Binoculars", "Scout_Basket"],
+      "anims": {
+        "idle": [1, 48, 4],
+        "walk": [101, 124, 6],
+        "work": { "frames": [401, 424, 8], "show": ["Scout_Binoculars"], "hide": ["Scout_Magnifier"] },
+        "deliver": { "frames": [501, 524, 6], "show": ["Scout_Basket"], "hide": ["Scout_Magnifier"] }
+      }
+    },
+    {
+      "name": "apprentice_surveyor",
+      "include": ["Surveyor"],
+      "rotate": "Surveyor",
+      "anchorObject": "Surveyor",
+      "size": [96, 112],
+      "anchorPx": [48, 100],
+      "directions": ["sw", "se", "ne", "nw"],
+      "tint": ["Surveyor_Bandana", "Surveyor_BandanaTail0", "Surveyor_BandanaTail1"],
+      "hide": ["Surveyor_Mallet", "Surveyor_Stake", "Surveyor_Basket"],
+      "anims": {
+        "idle": [1, 48, 4],
+        "walk": [101, 124, 6],
+        "work": { "frames": [401, 424, 8], "show": ["Surveyor_Mallet", "Surveyor_Stake"], "hide": [] },
+        "deliver": { "frames": [501, 524, 6], "show": ["Surveyor_Basket"], "hide": [] }
+      }
+    },
+    {
+      "name": "apprentice_worker",
+      "include": ["Worker"],
+      "rotate": "Worker",
+      "anchorObject": "Worker",
+      "size": [96, 112],
+      "anchorPx": [48, 100],
+      "directions": ["sw", "se", "ne", "nw"],
+      "tint": ["Worker_Bandana", "Worker_BandanaTail0", "Worker_BandanaTail1"],
+      "hide": ["Worker_Seeds", "Worker_Basket"],
+      "anims": {
+        "idle": [1, 48, 4],
+        "walk": [101, 124, 6],
+        "work": { "frames": [401, 424, 8], "show": ["Worker_Seeds"], "hide": [] },
+        "deliver": { "frames": [501, 524, 6], "show": ["Worker_Basket"], "hide": [] }
+      }
+    },
+    {
+      "name": "crew_flag",
+      "include": ["CrewFlag"],
+      "anchorObject": "CrewFlag",
+      "size": [96, 128],
+      "anchorPx": [40, 116],
+      "anims": { "wave": [1, 24, 4] }
     },
     {
       "name": "prop_watering_can",

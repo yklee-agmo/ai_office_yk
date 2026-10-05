@@ -11,6 +11,7 @@ Timeline (see art/STYLE_GUIDE.md):
     701 memo (Lv1 office)     801 type (Lv2 office)      901 type_pro (Lv3 office)
     1001 coffee (Lv1 lounge)  1101 sofa_mug (Lv2 lounge) 1201 massage (Lv3 lounge)
     1301 bench_rest (Lv2 outdoor)  1401 shade_rest (Lv3 outdoor)   (Lv1 outdoor = walk)
+    1501 supervise (any level: hands on hips while apprentices work)
 """
 import math
 
@@ -209,6 +210,12 @@ for f, z in ((1301, 5), (1325, -5), (1349, 5)):
 for f, z in ((1401, 6), (1425, -6), (1449, 6)):
     key(f, P(GROUND, Head=(-12, 0, z, 0), ArmL=(35, -12, 0, 0), ArmR=(35, 12, 0, 0)))
 
+# supervise 1501-1548: hands on hips, watching the apprentices work (nods, looks around)
+AKIMBO = P(ArmL=(0, -42, 0, 0), ArmR=(0, 42, 0, 0), ForearmL=(0, 85, 0, 0), ForearmR=(0, -85, 0, 0))
+for f, head, dz in ((1501, (0, 0, 0, 0), 0), (1513, (10, 0, 0, 0), 0.008), (1525, (0, 0, 0, 0), 0),
+                    (1537, (0, 0, 14, 0), 0.008), (1549, (0, 0, 0, 0), 0)):
+    key(f, P(AKIMBO, Head=head, Body=(0, 0, 0, dz)))
+
 # ------------------------------------------------------------------ water drops (root space)
 scene = bpy.context.scene
 scene.frame_set(407)
@@ -255,6 +262,6 @@ for n in PARTS:
     O[n].rotation_euler = (0, 0, 0)
     O[n].location = base[n]
 root.location = root_loc
-scene.frame_end = 1449
+scene.frame_end = 1549
 scene.frame_set(1)
 print("actions built")

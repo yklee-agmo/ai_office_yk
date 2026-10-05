@@ -87,8 +87,50 @@
   }
 
   // a character on every spot, using the pose the spot asks for
+  // A3: a supervising Lv2 farmer with three apprentices (bandana tinted with the session colour)
+  const kinds = ["scout", "surveyor", "worker"];
+  const appr = {};
+  for (const k of kinds) {
+    [appr[k], appr[k + "_tint"]] = await Promise.all([
+      PIXI.Assets.load(`./apprentice_${k}.json`), PIXI.Assets.load(`./apprentice_${k}_tint.json`)]);
+  }
+  const flagSheet = await PIXI.Assets.load("./crew_flag.json");
+  const SESSION_COLOR = 0xf28c8c;
+  function apprentice(kind, anim, dir, gx, gy, speed) {
+    const [px, py] = toPx(gx, gy);
+    const c = new PIXI.Container();
+    for (const [sheet, tint] of [[appr[kind], null], [appr[kind + "_tint"], SESSION_COLOR]]) {
+      const a = new PIXI.AnimatedSprite(sheet.animations[`apprentice_${kind}_${anim}_${dir}`]);
+      a.anchor.set(48 / 96, 100 / 112);
+      if (tint) a.tint = tint;
+      a.animationSpeed = speed; a.play();
+      c.addChild(a);
+    }
+    c.position.set(px, py); c.zIndex = py + 0.5;
+    world.addChild(c);
+  }
+  {
+    const [px, py] = toPx(4.6, 8.05);
+    const sup = new PIXI.AnimatedSprite(lv2.animations["farmer_lv2_supervise_sw"]);
+    sup.anchor.set(64 / 128, 144 / 160); sup.position.set(px, py); sup.zIndex = py + 0.5;
+    sup.animationSpeed = 0.05; sup.play(); world.addChild(sup);
+  }
+  apprentice("scout", "work", "sw", 1.9, 6.6, 0.12);
+  apprentice("surveyor", "work", "sw", 3.3, 6.6, 0.16);
+  apprentice("worker", "work", "sw", 4.4, 6.6, 0.14);
+  apprentice("worker", "deliver", "se", 5.2, 7.4, 0.12);
+  {
+    const [px, py] = toPx(5.6, 6.6);
+    const fl = new PIXI.AnimatedSprite(flagSheet.animations["crew_flag_wave"]);
+    fl.anchor.set(40 / 96, 116 / 128); fl.position.set(px, py); fl.zIndex = py; fl.tint = SESSION_COLOR;
+    fl.animationSpeed = 0.1; fl.play(); world.addChild(fl);
+    const t = new PIXI.Text({ text: "작업반 ×4", style: { fontSize: 12, fill: "#5a5550", fontWeight: "bold" } });
+    t.anchor.set(0, 0.5); t.position.set(px + 2, py - 92); t.zIndex = py + 1; world.addChild(t);
+  }
+
   for (const sp of floor.spots) {
     const [px, py] = sp.px;
+    if (sp.zone === "farm" && sp.pose === "work" && sp.px[1] > 330) continue;  // room for the crew demo
     if (sp.pose === "park") {
       const t = new PIXI.Sprite(tractor.textures[`prop_tractor_${sp.dir}_0`]);
       t.anchor.set(128 / 256, 140 / 192); t.position.set(px, py); t.zIndex = py;

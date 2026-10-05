@@ -172,26 +172,40 @@ def render_sprite(scene, cam, cfg, spec, out_dir, tmp):
     directions = spec.get("directions", [None])
     anims = spec.get("anims", {"static": None})
 
-    seqs, seq_keys, animations = [], [], {}
+    # tint layer: the listed objects rendered alone (everything else held out) in the same frames,
+    # so the app can colour them per session (e.g. the apprentice bandana)
+    tint = with_children(spec["tint"]) if spec.get("tint") else set()
+    seqs, tint_seqs, seq_keys, animations = [], [], [], {}
     for anim, anim_spec in anims.items():
-        show = []
+        show, hide_here = [], []
         if isinstance(anim_spec, dict):
             show = anim_spec.get("show", [])
+            hide_here = anim_spec.get("hide", [])
             anim_spec = anim_spec["frames"]
         set_hidden(show, False)
+        set_hidden(hide_here, True)
         frame_nums = sample_frames(anim_spec) if anim_spec else [scene.frame_current]
         for d in directions:
-            seq, keys = [], []
+            seq, tseq, keys = [], [], []
             for i, f in enumerate(frame_nums):
                 scene.frame_set(f)
                 if rot_obj is not None and d is not None:
                     rot_obj.rotation_euler.z = base_rot + math.radians(cfg["directions"][d])
                 seq.append(render_to_array(scene, os.path.join(tmp, f"{name}_{anim}_{d}_{i}.png")))
+                if tint:
+                    held = [o for o in keep if o not in tint and not o.hide_render]
+                    for o in held:
+                        o.is_holdout = True
+                    tseq.append(render_to_array(scene, os.path.join(tmp, f"{name}_{anim}_{d}_{i}_t.png")))
+                    for o in held:
+                        o.is_holdout = False
                 keys.append("_".join(p for p in (name, anim if anim_spec else None, d, str(i)) if p))
             animations["_".join(p for p in (name, anim if anim_spec else None, d) if p)] = keys
             seqs.append(seq)
+            tint_seqs.append(tseq)
             seq_keys.append(keys)
         set_hidden(show, True)
+        set_hidden([n for n in hide_here if n not in hide], False)
 
     if rot_obj is not None:
         rot_obj.rotation_euler.z = base_rot
@@ -220,7 +234,12 @@ def render_sprite(scene, cam, cfg, spec, out_dir, tmp):
     }
     with open(os.path.join(out_dir, f"{name}.json"), "w", encoding="utf-8", newline="\n") as fp:
         json.dump(sheet, fp, indent=1)
-    print(f"[sprites] {name}: {len(frames_meta)} frames -> {png} ({W}x{H})")
+    if tint:
+        save_sheet(tint_seqs, w, h, os.path.join(out_dir, f"{name}_tint.png"), spec.get("maxWidth", 2048))
+        sheet["meta"]["image"] = f"{name}_tint.png"
+        with open(os.path.join(out_dir, f"{name}_tint.json"), "w", encoding="utf-8", newline="\n") as fp:
+            json.dump(sheet, fp, indent=1)
+    print(f"[sprites] {name}: {len(frames_meta)} frames -> {png} ({W}x{H}){' + tint' if tint else ''}")
 
 
 def project(scene, cam, co, w, h):

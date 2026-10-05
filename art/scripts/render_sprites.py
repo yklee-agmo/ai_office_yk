@@ -236,7 +236,13 @@ def render_sprite(scene, cam, cfg, spec, out_dir, tmp):
         json.dump(sheet, fp, indent=1)
     if tint:
         save_sheet(tint_seqs, w, h, os.path.join(out_dir, f"{name}_tint.png"), spec.get("maxWidth", 2048))
-        sheet["meta"]["image"] = f"{name}_tint.png"
+        # own frame names, so texture caches never confuse the tint layer with the main sheet
+        rename = lambda k: f"{name}_tint" + k[len(name):]  # noqa: E731
+        sheet = {
+            "frames": {rename(k): v for k, v in frames_meta.items()},
+            "animations": {rename(k): [rename(x) for x in v] for k, v in animations.items()},
+            "meta": {**sheet["meta"], "image": f"{name}_tint.png"},
+        }
         with open(os.path.join(out_dir, f"{name}_tint.json"), "w", encoding="utf-8", newline="\n") as fp:
             json.dump(sheet, fp, indent=1)
     print(f"[sprites] {name}: {len(frames_meta)} frames -> {png} ({W}x{H}){' + tint' if tint else ''}")

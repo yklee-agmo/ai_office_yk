@@ -1,0 +1,255 @@
+// Session state machine: Claude Code hook events -> SessionView (state, zone, level, apprentices).
+import path from "node:path";
+import { levelOf, ZONE_OF_STATE } from "../shared/types.ts";
+import type { Apprentice, ApprenticeKind, SessionState, SessionView } from "../shared/types.ts";
+
+/** Hook payload as Claude Code sends it on stdin (only the fields we use). */
+export interface HookPayload {
+  hook_event_name: string;
+  session_id: string;
+  cwd?: string;
+  transcript_path?: string;
+  tool_name?: string;
+  tool_input?: Record<string, unknown>;
+  tool_use_id?: string;
+  prompt?: string;
+  message?: string;
+  notification_type?: string;
+  agent_id?: string;
+  agent_type?: string;
+  source?: string;
+  reason?: string;
+  error_type?: string;
+}
+
+const NAMES: [string, string][] = [
+  ["보리", "bori"], ["콩이", "kongi"], ["감자", "gamja"], ["고구마", "goguma"], ["옥수수", "oksusu"],
+  ["당근", "danggeun"], ["호박", "hobak"], ["상추", "sangchu"], ["배추", "baechu"], ["토마토", "tomato"],
+  ["마늘", "maneul"], ["양파", "yangpa"], ["완두", "wandu"], ["참깨", "chamkkae"], ["수수", "susu"],
+  ["밀", "mil"], ["쌀", "ssal"], ["팥", "pat"], ["딸기", "ttalgi"], ["참외", "chamoe"],
+];
+export const SESSION_COLORS = [0xf28c8c, 0x8ec9e8, 0xc9b6e4, 0x9ed9c3, 0xf2d98d, 0xf4a261, 0x8fb3e8, 0xf3c6a5];
+
+const SUBAGENT_TOOLS = new Set(["Task", "Agent"]);
+const IDLE_TO_LOUNGE_MS = 20 * 60_000;
+const ENDED_LINGER_MS = 8_000;
+const DELIVER_MS = 4_000;
+const SUBAGENT_TOOL_WEIGHT = 0.5;
+
+export function apprenticeKind(agentType: string | undefined): ApprenticeKind {
+  const t = (agentType ?? "").toLowerCase();
+  if (t.includes("explore") || t.includes("search") || t.includes("research")) return "scout";
+  if (t.includes("plan") || t.includes("architect") || t.includes("design")) return "surveyor";
+  return "worker";
+}
+
+/** "Edit server.ts", "Bash npm test", "Read SPEC.md" ... (kept short for the speech bubble). */
+export function toolLabel(tool: string, input: Record<string, unknown> | undefined): string {
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  const file = s(input?.file_path) || s(input?.notebook_path) || s(input?.path);
+  if (file) return `${tool} ${path.basename(file)}`;
+  if (tool === "Bash") return `Bash ${s(input?.command).split("\n")[0]}`.slice(0, 40);
+  if (tool === "Grep" || tool === "Glob") return `${tool} ${s(input?.pattern)}`.slice(0, 40);
+  if (tool === "WebFetch" || tool === "WebSearch") return `${tool} ${s(input?.url) || s(input?.query)}`.slice(0, 40);
+  if (SUBAGENT_TOOLS.has(tool)) return `견습생: ${s(input?.description) || s(input?.subagent_type)}`.slice(0, 40);
+  if (tool.startsWith("mcp__")) {
+    // mcp__plugin_playwright_playwright__browser_take_screenshot -> "playwright browser_take_screenshot"
+    const [, server = "", name = ""] = tool.split("__");
+    return `${server.split("_").pop()} ${name}`.slice(0, 40);
+  }
+  return tool.slice(0, 40);
+}
+
+export class Sessions {
+  private map = new Map<string, SessionView>();
+  /** when the current active (thinking/working/waiting) stretch started */
+  private activeSince = new Map<string, number>();
+  private listeners: ((s: SessionView | { removed: string }) => void)[] = [];
+
+  constructor(initial: SessionView[] = []) {
+    for (const s of initial) this.map.set(s.id, s);
+  }
+
+  onChange(fn: (s: SessionView | { removed: string }) => void) {
+    this.listeners.push(fn);
+  }
+
+  list(): SessionView[] {
+    return [...this.map.values()].sort((a, b) => a.startedAt - b.startedAt);
+  }
+
+  private emit(s: SessionView) {
+    for (const fn of this.listeners) fn(s);
+  }
+
+  private remove(id: string) {
+    if (!this.map.delete(id)) return;
+    this.activeSince.delete(id);
+    for (const fn of this.listeners) fn({ removed: id });
+  }
+
+  private create(p: HookPayload, now: number): SessionView {
+    const used = new Set([...this.map.values()].map((s) => s.name));
+    const pick = NAMES.find(([n]) => !used.has(n)) ?? NAMES[this.map.size % NAMES.length];
+    const usedColors = new Set([...this.map.values()].map((s) => s.color));
+    const color = SESSION_COLORS.find((c) => !usedColors.has(c)) ?? SESSION_COLORS[this.map.size % SESSION_COLORS.length];
+    const cwd = p.cwd ?? "";
+    const s: SessionView = {
+      id: p.session_id, name: pick[0], roman: pick[1], color,
+      project: cwd ? path.basename(cwd) : "unknown", cwd,
+      state: "idle", zone: "outdoor", level: 1, activeMs: 0, toolCalls: 0,
+      tool: null, bubble: null, apprentices: [], startedAt: now, updatedAt: now, levelUpAt: null,
+    };
+    this.map.set(s.id, s);
+    return s;
+  }
+
+  private setState(s: SessionView, state: SessionState, now: number) {
+    const active = (st: SessionState) => st === "thinking" || st === "working" || st === "waiting";
+    if (active(s.state) && !active(state)) {
+      const since = this.activeSince.get(s.id);
+      if (since !== undefined) s.activeMs += now - since;
+      this.activeSince.delete(s.id);
+    } else if (!active(s.state) && active(state)) {
+      this.activeSince.set(s.id, now);
+    }
+    s.state = state;
+    s.zone = ZONE_OF_STATE[state];
+  }
+
+  private refreshLevel(s: SessionView, now: number) {
+    const since = this.activeSince.get(s.id);
+    const live = s.activeMs + (since !== undefined ? now - since : 0);
+    const lv = levelOf(live, s.toolCalls);
+    if (lv > s.level) s.levelUpAt = now;
+    s.level = lv;
+  }
+
+  handle(p: HookPayload, now = Date.now()): SessionView | null {
+    if (!p?.session_id || !p.hook_event_name) return null;
+    let s = this.map.get(p.session_id);
+    if (!s) {
+      if (p.hook_event_name === "SessionEnd") return null;
+      s = this.create(p, now);
+    }
+    if (p.cwd && !s.cwd) {
+      s.cwd = p.cwd;
+      s.project = path.basename(p.cwd);
+    }
+    const fromSubagent = Boolean(p.agent_id);
+
+    switch (p.hook_event_name) {
+      case "SessionStart":
+        if (s.state === "ended") this.setState(s, "idle", now);
+        s.bubble = null;
+        break;
+      case "UserPromptSubmit":
+        this.setState(s, "thinking", now);
+        s.bubble = p.prompt ? p.prompt.replace(/\s+/g, " ").slice(0, 24) : "계획 중…";
+        s.tool = null;
+        break;
+      case "PreToolUse": {
+        const tool = p.tool_name ?? "tool";
+        if (fromSubagent) {
+          s.toolCalls += SUBAGENT_TOOL_WEIGHT;
+          break;
+        }
+        this.setState(s, "working", now);
+        s.toolCalls += 1;
+        s.tool = toolLabel(tool, p.tool_input);
+        s.bubble = s.tool;
+        if (SUBAGENT_TOOLS.has(tool)) {
+          const agentType = String(p.tool_input?.subagent_type ?? "general-purpose");
+          s.apprentices.push({
+            id: p.tool_use_id ?? `${now}-${s.apprentices.length}`,
+            kind: apprenticeKind(agentType), agentType, startedAt: now, state: "working",
+          });
+        }
+        break;
+      }
+      case "PostToolUse":
+        if (!fromSubagent && SUBAGENT_TOOLS.has(p.tool_name ?? "")) this.deliver(s, { toolUseId: p.tool_use_id });
+        break;
+      case "SubagentStart": {
+        // bind to the apprentice created by the Agent tool call, or create one (e.g. agents started another way)
+        const agentType = p.agent_type ?? "general-purpose";
+        const free = s.apprentices.find((x) => !x.agentId && x.state === "working" && x.agentType === agentType)
+          ?? s.apprentices.find((x) => !x.agentId && x.state === "working");
+        if (free) free.agentId = p.agent_id;
+        else s.apprentices.push({ id: p.agent_id ?? `${now}`, agentId: p.agent_id, kind: apprenticeKind(agentType),
+          agentType, startedAt: now, state: "working" });
+        break;
+      }
+      case "SubagentStop":
+        this.deliver(s, { agentId: p.agent_id });
+        break;
+      case "PermissionRequest":
+        this.setState(s, "waiting", now);
+        s.bubble = `승인 대기: ${p.tool_name ?? ""}`.trim();
+        break;
+      case "Notification":
+        // idle_prompt just means "still waiting for the next prompt" -> stay outdoor
+        if (p.notification_type === "idle_prompt" || p.notification_type?.startsWith("quota_")) break;
+        this.setState(s, "waiting", now);
+        s.bubble = (p.message ?? "확인이 필요해요").slice(0, 30);
+        break;
+      case "Stop":
+        this.setState(s, "done", now);
+        s.bubble = null;
+        break;
+      case "StopFailure":
+        if (p.error_type === "rate_limit") {
+          this.setState(s, "resting", now);
+          s.bubble = "사용량 한도 도달";
+        } else {
+          this.setState(s, "done", now);
+          s.bubble = `오류: ${p.error_type ?? "unknown"}`;
+        }
+        break;
+      case "SessionEnd":
+        this.setState(s, "ended", now);
+        s.bubble = null;
+        s.apprentices = [];
+        setTimeout(() => this.remove(s!.id), ENDED_LINGER_MS).unref?.();
+        break;
+      default:
+        break;
+    }
+    s.updatedAt = now;
+    this.refreshLevel(s, now);
+    this.emit(s);
+    return s;
+  }
+
+  /** The matching (or oldest) working apprentice walks back with the harvest basket, then leaves. */
+  private deliver(s: SessionView, match: { toolUseId?: string; agentId?: string }) {
+    const working = s.apprentices.filter((x) => x.state === "working");
+    const a: Apprentice | undefined =
+      working.find((x) => (match.toolUseId && x.id === match.toolUseId) || (match.agentId && x.agentId === match.agentId))
+      ?? working[0];
+    if (!a) return;
+    a.state = "delivering";
+    setTimeout(() => {
+      const cur = this.map.get(s.id);
+      if (!cur) return;
+      cur.apprentices = cur.apprentices.filter((x) => x !== a);
+      cur.updatedAt = Date.now();
+      this.emit(cur);
+    }, DELIVER_MS).unref?.();
+  }
+
+  /** Periodic housekeeping: long idle -> lounge, refresh live levels. */
+  tick(now = Date.now()) {
+    for (const s of this.map.values()) {
+      if ((s.state === "done" || s.state === "idle") && now - s.updatedAt > IDLE_TO_LOUNGE_MS) {
+        this.setState(s, "resting", now);
+        s.updatedAt = now;
+        this.emit(s);
+        continue;
+      }
+      const before = s.level;
+      this.refreshLevel(s, now);
+      if (s.level !== before) this.emit(s);
+    }
+  }
+}

@@ -1,0 +1,372 @@
+// A session on the floor: the farmer (walks between zones, does the zone/level action) and its apprentices.
+import { AnimatedSprite, Container, Graphics, Sprite, Text } from "pixi.js";
+import type { Apprentice, SessionView } from "../../shared/types.ts";
+import { anim, apprenticeSheet, farmerSheet, icon } from "./assets.ts";
+import type { Dir } from "./assets.ts";
+import { dirOf, ELEVATOR, pathBetween, WANDER_POINTS } from "./layout.ts";
+import type { Grid, Pt, Slot } from "./layout.ts";
+
+const SPEED: Record<string, number> = {
+  idle: 0.06, walk: 0.15, sit: 0.06, jump: 0.16, supervise: 0.05, water: 0.16, pickaxe: 0.16, drive: 0.12,
+  memo: 0.12, type: 0.25, type_pro: 0.1, coffee: 0.06, sofa_mug: 0.06, massage: 0.25, bench_rest: 0.05,
+  shade_rest: 0.05, work: 0.14, deliver: 0.12,
+};
+const WALK_MPS = 1.6;
+const DRIVE_MPS = 0.7;
+const LEVEL_UP_MS = 2600;
+
+function hex(c: number) {
+  return `#${c.toString(16).padStart(6, "0")}`;
+}
+
+/** Sprite that can switch between named animations without recreating itself. */
+class Body {
+  sprite = new AnimatedSprite([icon("star")]);
+  private key = "";
+  set(sheet: string, name: string, dir: Dir | null, loop = true): boolean {
+    const k = `${sheet}/${name}/${dir}`;
+    if (k === this.key) return true;
+    const a = anim(sheet, name, dir);
+    if (!a) return false;
+    this.key = k;
+    this.sprite.textures = a.textures;
+    this.sprite.anchor.set(a.anchor.x, a.anchor.y);
+    this.sprite.animationSpeed = SPEED[name] ?? 0.1;
+    this.sprite.loop = loop;
+    this.sprite.gotoAndPlay(Math.floor(Math.random() * a.textures.length));
+    return true;
+  }
+}
+
+class ApprenticeSprite {
+  root = new Container();
+  private body = new Body();
+  private tint = new Body();
+  pos: Pt;
+  target: Pt;
+  delivering = false;
+  gone = false;
+  data: Apprentice;
+  constructor(data: Apprentice, from: Pt, to: Pt, color: number) {
+    this.data = data;
+    this.pos = { ...from };
+    this.target = to;
+    this.tint.sprite.tint = color;
+    this.root.addChild(this.body.sprite, this.tint.sprite);
+    this.root.scale.set(0.01);
+  }
+  private play(name: string, dir: Dir) {
+    this.body.set(apprenticeSheet(this.data.kind), name, dir);
+    this.tint.set(apprenticeSheet(this.data.kind, true), name, dir);
+  }
+  update(dt: number, grid: Grid, home: Pt) {
+    if (this.root.scale.x < 1 && !this.gone) this.root.scale.set(Math.min(1, this.root.scale.x + dt * 3));
+    const goal = this.delivering ? home : this.target;
+    const dx = goal.x - this.pos.x;
+    const dy = goal.y - this.pos.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.05) {
+      const step = Math.min(dist, WALK_MPS * 0.8 * dt);
+      this.pos.x += (dx / dist) * step;
+      this.pos.y += (dy / dist) * step;
+      this.play(this.delivering ? "deliver" : "walk", dirOf(dx, dy));
+    } else if (this.delivering) {
+      this.gone = true;
+    } else {
+      this.play("work", "sw");
+    }
+    if (this.gone) {
+      this.root.alpha -= dt * 2;
+      this.root.scale.set(Math.max(0.01, this.root.scale.x - dt * 2));
+    }
+    const p = grid.toPx(this.pos);
+    this.root.position.set(p.x, p.y);
+    this.root.zIndex = p.y;
+  }
+}
+
+export class Farmer {
+  root = new Container();
+  private body = new Body();
+  private tag = new Container();
+  private bubble = new Container();
+  private bubbleText = new Text({ text: "", style: { fontSize: 12, fill: "#5a5550" } });
+  private bubbleBg = new Graphics();
+  private warn = new Sprite(icon("warning"));
+  private star = new Sprite(icon("star"));
+  private flag = new Container();
+  private flagText = new Text({ text: "", style: { fontSize: 12, fill: "#5a5550", fontWeight: "bold" } });
+  private flagBody = new Body();
+
+  pos: Pt;
+  private path: Pt[] = [];
+  private dir: Dir = "sw";
+  slot: Slot | null = null;
+  private supervise: Pt | null = null;
+  private laneForward = true;
+  private wanderUntil = 0;
+  private levelUpUntil = 0;
+  private seenLevelUp: number | null;
+  private leaving = false;
+  /** restored sessions appear directly on their spot instead of walking out of the elevator */
+  private teleport: boolean;
+  dead = false;
+  private apprentices = new Map<string, ApprenticeSprite>();
+
+  s: SessionView;
+  private grid: Grid;
+  private layer: Container;
+  /** name tag, bubble and icons: drawn above everything, follows the farmer */
+  private hud = new Container();
+
+  constructor(s: SessionView, grid: Grid, layer: Container, overlay: Container, fresh: boolean) {
+    this.s = s;
+    this.grid = grid;
+    this.layer = layer;
+    this.pos = { ...ELEVATOR };
+    this.teleport = !fresh;
+    this.seenLevelUp = s.levelUpAt;
+    this.root.alpha = fresh ? 0 : 1;
+    this.root.eventMode = "static";
+    this.root.cursor = "pointer";
+
+    this.warn.anchor.set(0.5, 0.85);
+    this.warn.scale.set(0.5);
+    this.warn.position.set(0, -132);
+    this.star.anchor.set(0.5, 0.85);
+    this.star.scale.set(0.6);
+    this.star.visible = false;
+
+    this.bubbleText.anchor.set(0.5);
+    this.bubble.addChild(this.bubbleBg, this.bubbleText);
+    this.bubble.position.set(0, -128);
+
+    this.flag.addChild(this.flagBody.sprite, this.flagText);
+    this.flagBody.sprite.tint = s.color;
+    this.flagText.position.set(4, -100);
+    this.flag.visible = false;
+
+    this.root.addChild(this.body.sprite);
+    this.hud.addChild(this.tag, this.bubble, this.warn, this.star);
+    layer.addChild(this.root, this.flag);
+    overlay.addChild(this.hud);
+    this.renderTag();
+    this.update(0);
+  }
+
+  private renderTag() {
+    this.tag.removeChildren();
+    const lv = ["", "#8ccb8a", "#8fb3e8", "#f2c14e"][this.s.level];
+    const t = new Text({ text: `${this.s.name} · ${this.s.project}`, style: { fontSize: 11, fill: "#5a5550", fontWeight: "bold" } });
+    const w = t.width + 26;
+    const g = new Graphics()
+      .roundRect(-w / 2, 0, w, 18, 9).fill({ color: 0xffffff, alpha: 0.92 }).stroke({ color: this.s.color, width: 2 })
+      .circle(-w / 2 + 10, 9, 4).fill(lv);
+    t.position.set(-w / 2 + 18, 2);
+    this.tag.addChild(g, t);
+    this.tag.position.set(0, 4);
+  }
+
+  private renderBubble(text: string | null) {
+    this.bubble.visible = Boolean(text);
+    if (!text || this.bubbleText.text === text) return;
+    this.bubbleText.text = text;
+    const w = this.bubbleText.width + 16;
+    const h = 22;
+    this.bubbleBg.clear()
+      .roundRect(-w / 2, -h, w, h, 10).fill(0xffffff).stroke({ color: 0xd9cbb6, width: 1.5 })
+      .poly([-6, -1, 6, -1, 0, 7]).fill(0xffffff);
+    this.bubbleText.position.set(0, -h / 2);
+  }
+
+  /** New data from the server. */
+  setSession(s: SessionView) {
+    const levelChanged = s.level !== this.s.level;
+    this.s = s;
+    if (levelChanged) this.renderTag();
+    if (s.levelUpAt && s.levelUpAt !== this.seenLevelUp) {
+      this.seenLevelUp = s.levelUpAt;
+      this.levelUpUntil = performance.now() + LEVEL_UP_MS;
+    }
+    this.syncApprentices();
+    if (s.state === "ended" && !this.leaving) {
+      this.leaving = true;
+      this.goTo({ ...ELEVATOR });
+    }
+  }
+
+  /** Assign a slot (or a supervise point) chosen by the office. */
+  assign(slot: Slot | null, supervise: Pt | null) {
+    if (this.leaving) return;
+    const changed = slot?.id !== this.slot?.id || supervise?.x !== this.supervise?.x || supervise?.y !== this.supervise?.y;
+    this.slot = slot;
+    this.supervise = supervise;
+    if (!changed) return;
+    const target = supervise ?? slot?.at ?? this.pos;
+    if (this.teleport) {
+      this.teleport = false;
+      this.pos = { ...target };
+      this.path = [];
+    } else this.goTo(target);
+  }
+
+  private goTo(target: Pt) {
+    this.path = pathBetween(this.pos, target);
+  }
+
+  private apprenticePoints: Pt[] = [];
+  setApprenticePoints(pts: Pt[]) {
+    this.apprenticePoints = pts;
+    this.syncApprentices();
+  }
+
+  private syncApprentices() {
+    const showIndividuals = this.s.apprentices.length <= 5;
+    const ids = new Set(this.s.apprentices.map((a) => a.id));
+    for (const [id, a] of this.apprentices) {
+      if (!ids.has(id) && !a.delivering) {
+        a.delivering = true;
+      }
+    }
+    this.s.apprentices.forEach((a, i) => {
+      let sp = this.apprentices.get(a.id);
+      if (!sp && showIndividuals) {
+        const to = this.apprenticePoints[i % Math.max(1, this.apprenticePoints.length)] ?? this.pos;
+        sp = new ApprenticeSprite(a, { x: this.pos.x + 0.3, y: this.pos.y - 0.3 }, to, this.s.color);
+        this.apprentices.set(a.id, sp);
+        this.layer.addChild(sp.root);
+      }
+      if (sp) {
+        sp.data = a;
+        if (a.state === "delivering") sp.delivering = true;
+        const to = this.apprenticePoints[i % Math.max(1, this.apprenticePoints.length)];
+        if (to && !sp.delivering) sp.target = to;
+      }
+    });
+    this.flag.visible = !showIndividuals;
+    this.flagText.text = `작업반 ×${this.s.apprentices.length}`;
+  }
+
+  private action(): string {
+    if (this.supervise) return "supervise";
+    return this.slot?.action(this.s.level) ?? "idle";
+  }
+
+  update(dt: number) {
+    const now = performance.now();
+    if (this.root.alpha < 1 && !this.leaving) this.root.alpha = Math.min(1, this.root.alpha + dt * 1.5);
+    const level = this.s.level;
+    let act = this.action();
+
+    if (this.path.length) {
+      const next = this.path[0];
+      const dx = next.x - this.pos.x;
+      const dy = next.y - this.pos.y;
+      const dist = Math.hypot(dx, dy);
+      const step = WALK_MPS * dt;
+      if (dist <= step) {
+        this.pos = { ...next };
+        this.path.shift();
+      } else {
+        this.pos.x += (dx / dist) * step;
+        this.pos.y += (dy / dist) * step;
+      }
+      if (dist > 0.001) this.dir = dirOf(dx, dy);
+      this.body.set(farmerSheet(level, "walk"), "walk", this.dir);
+    } else if (this.leaving) {
+      this.root.alpha -= dt * 1.5;
+      if (this.root.alpha <= 0) this.dead = true;
+    } else if (now < this.levelUpUntil) {
+      this.body.set(farmerSheet(level, "jump"), "jump", this.slot?.dir ?? "sw");
+    } else if (act === "drive" && this.slot?.laneEnd) {
+      const goal = this.laneForward ? this.slot.laneEnd : this.slot.at;
+      const dx = goal.x - this.pos.x;
+      const dy = goal.y - this.pos.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.05) this.laneForward = !this.laneForward;
+      else {
+        const step = Math.min(dist, DRIVE_MPS * dt);
+        this.pos.x += (dx / dist) * step;
+        this.pos.y += (dy / dist) * step;
+        this.dir = dirOf(dx, dy);
+      }
+      this.body.set("farmer_lv3_drive", "drive", this.dir);
+    } else if (act === "wander") {
+      if (now > this.wanderUntil) {
+        this.wanderUntil = now + 4000 + Math.random() * 5000;
+        const p = WANDER_POINTS[Math.floor(Math.random() * WANDER_POINTS.length)];
+        this.path = [p];
+      }
+      this.body.set(farmerSheet(level, "idle"), "idle", this.dir);
+    } else {
+      const dir = this.supervise ? "sw" : this.slot?.dir ?? "sw";
+      if (!this.body.set(farmerSheet(level, act), act, dir)) {
+        act = "idle";
+        this.body.set(farmerSheet(level, "idle"), "idle", dir);
+      }
+    }
+
+    // overlays
+    const leveling = now < this.levelUpUntil;
+    this.star.visible = leveling;
+    if (leveling) {
+      const t = 1 - (this.levelUpUntil - now) / LEVEL_UP_MS;
+      this.star.position.set(0, -140 - t * 30);
+      this.star.alpha = 1 - Math.max(0, t - 0.7) / 0.3;
+    }
+    this.renderBubble(leveling ? `Lv ${level} UP!` : this.leaving ? null : this.s.bubble);
+    this.warn.visible = this.s.state === "waiting" && !leveling;
+    this.bubble.position.y = this.warn.visible ? -150 : -128;
+    this.bubbleBg.tint = this.s.state === "resting" ? 0xf3c6a5 : 0xffffff;
+
+    const p = this.grid.toPx(this.pos);
+    this.root.position.set(p.x, p.y);
+    this.root.zIndex = p.y + 0.5;
+    this.hud.position.set(p.x, p.y);
+    this.hud.alpha = this.root.alpha;
+    this.hud.zIndex = p.y;
+
+    // apprentices + crew flag
+    const home = this.supervise ?? this.pos;
+    for (const [id, a] of this.apprentices) {
+      a.update(dt, this.grid, home);
+      if (a.gone && a.root.alpha <= 0) {
+        a.root.destroy({ children: true });
+        this.apprentices.delete(id);
+      }
+    }
+    if (this.flag.visible) {
+      this.flagBody.set("crew_flag", "wave", null);
+      const fp = this.grid.toPx({ x: home.x + 0.3, y: home.y - 0.6 });
+      this.flag.position.set(fp.x, fp.y);
+      this.flag.zIndex = fp.y;
+    }
+  }
+
+  destroy() {
+    for (const a of this.apprentices.values()) a.root.destroy({ children: true });
+    this.flag.destroy({ children: true });
+    this.hud.destroy({ children: true });
+    this.root.destroy({ children: true });
+  }
+
+  tooltip(): string {
+    const s = this.s;
+    const mins = Math.round(s.activeMs / 60000);
+    const state: Record<string, string> = {
+      idle: "대기", thinking: "계획/대화", working: "작업 중", waiting: "확인 필요", done: "완료 후 대기",
+      resting: "휴식", ended: "종료",
+    };
+    const rows: [string, string][] = [
+      ["프로젝트", s.project], ["상태", state[s.state] ?? s.state], ["숙련도", `Lv${s.level}`],
+      ["누적 작업", `${mins}분`], ["도구 호출", String(Math.round(s.toolCalls))],
+      ["최근 도구", s.tool ?? "-"], ["견습생", String(s.apprentices.length)],
+    ];
+    return `<b style="color:${hex(s.color)}">●</b> <b>${s.name}</b>` +
+      rows.map(([k, v]) => `<div class="row"><span>${k}</span><span>${escapeHtml(v)}</span></div>`).join("");
+  }
+}
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}

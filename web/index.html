@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Office</title>
+  <link rel="icon" href="/sprites/icon_star.png" />
+  <style>
+    :root {
+      --bg: #f7f3ea; --ink: #5a5550; --muted: #8a8580; --line: #d9cbb6; --card: #fffdf8;
+      --ok: #8ccb8a; --warn: #f2c14e; --bad: #f28c8c;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+    #app { position: fixed; inset: 0; }
+    header { position: fixed; top: 12px; left: 16px; right: 16px; display: flex; gap: 12px; align-items: center;
+      pointer-events: none; z-index: 2; }
+    header .card { pointer-events: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 8px 12px; font-size: 13px; box-shadow: 0 2px 8px rgba(90, 85, 80, .08); }
+    header h1 { margin: 0; font-size: 15px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 6px; }
+    .dot.on { background: var(--ok); }
+    #tip { position: fixed; z-index: 3; pointer-events: none; background: var(--card); border: 1px solid var(--line);
+      border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.5; min-width: 180px; display: none;
+      box-shadow: 0 4px 12px rgba(90, 85, 80, .15); }
+    #tip b { font-size: 13px; }
+    #tip .row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+    #tip .row span:last-child { color: var(--ink); }
+    #empty { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2; background: var(--card);
+      border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 13px; display: none; }
+    code { background: #efe6d8; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <header>
+    <div class="card"><h1>🌱 AI Office</h1></div>
+    <div class="card"><span id="conn" class="dot"></span><span id="conn-text">연결 중…</span></div>
+    <div class="card" id="count">세션 0</div>
+  </header>
+  <div id="tip"></div>
+  <div id="empty">아직 세션이 없어요. 터미널에서 <code>claude</code>를 실행하면 엘리베이터에서 농부가 나옵니다.</div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

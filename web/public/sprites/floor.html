@@ -99,8 +99,8 @@
   function apprentice(kind, anim, dir, gx, gy, speed) {
     const [px, py] = toPx(gx, gy);
     const c = new PIXI.Container();
-    for (const [sheet, tint] of [[appr[kind], null], [appr[kind + "_tint"], SESSION_COLOR]]) {
-      const a = new PIXI.AnimatedSprite(sheet.animations[`apprentice_${kind}_${anim}_${dir}`]);
+    for (const [sheet, tint, suffix] of [[appr[kind], null, ""], [appr[kind + "_tint"], SESSION_COLOR, "_tint"]]) {
+      const a = new PIXI.AnimatedSprite(sheet.animations[`apprentice_${kind}${suffix}_${anim}_${dir}`]);
       a.anchor.set(48 / 96, 100 / 112);
       if (tint) a.tint = tint;
       a.animationSpeed = speed; a.play();

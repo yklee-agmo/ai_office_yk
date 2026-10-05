@@ -98,3 +98,36 @@ test("a web-launched session survives the end of its claude -p run", () => {
   assert.equal(v.state, "done");
   assert.equal(v.zone, "outdoor");
 });
+
+test("after a restart, silent 'working' sessions are settled without counting the downtime", () => {
+  const t0 = 1_000_000;
+  const restored = { ...new Sessions().handle(ev("UserPromptSubmit"), t0)!, state: "working" as const, zone: "farm" as const,
+    activeMs: 60_000, updatedAt: t0 };
+  const s = new Sessions([restored]);
+  assert.equal(s.normalizeStale(t0 + 11 * 60_000), 1);
+  const v = s.list()[0];
+  assert.equal(v.state, "done");
+  assert.equal(v.zone, "outdoor");
+  assert.equal(v.activeMs, 60_000); // the 11 silent minutes are not added
+});
+
+test("a resumed session gets its farmer and XP back from the earlier record", () => {
+  const first = new Sessions();
+  first.handle(ev("UserPromptSubmit"), 0);
+  for (let i = 0; i < 120; i++) first.handle(ev("PreToolUse", { tool_name: "Read" }), 10 + i);
+  const old = { ...first.list()[0], state: "ended" as const };
+  const s = new Sessions([], (id) => (id === "s1" ? old : undefined));
+  const v = s.handle(ev("SessionStart", { source: "resume" }), 999_999)!;
+  assert.equal(v.name, old.name);
+  assert.equal(v.toolCalls, 120);
+  assert.equal(v.level, 2);
+  assert.equal(v.zone, "outdoor");
+});
+
+test("an older event arriving late does not roll the state back", () => {
+  const s = new Sessions();
+  s.handle(ev("UserPromptSubmit"), 10_000);
+  s.handle(ev("Stop"), 20_000);
+  const v = s.handle(ev("PreToolUse", { tool_name: "Edit" }), 15_000)!; // replayed from the spool
+  assert.equal(v.state, "done");
+});

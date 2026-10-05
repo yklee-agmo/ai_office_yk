@@ -33,6 +33,12 @@ export const SESSION_COLORS = [0xf28c8c, 0x8ec9e8, 0xc9b6e4, 0x9ed9c3, 0xf2d98d,
 
 const SUBAGENT_TOOLS = new Set(["Task", "Agent"]);
 const IDLE_TO_LOUNGE_MS = 20 * 60_000;
+/** after a server restart, "active" sessions without events for this long are treated as finished */
+const STALE_AFTER_RESTART_MS = 10 * 60_000;
+/** while running: a long tool call (build, training) can be silent, so wait much longer */
+const STALE_WHILE_RUNNING_MS = 2 * 60 * 60_000;
+const LATE_EVENT_MS = 2_000;
+const ACTIVE = new Set<SessionState>(["thinking", "working", "waiting"]);
 const ENDED_LINGER_MS = 8_000;
 const DELIVER_MS = 4_000;
 const SUBAGENT_TOOL_WEIGHT = 0.5;
@@ -67,8 +73,38 @@ export class Sessions {
   private activeSince = new Map<string, number>();
   private listeners: ((s: SessionView | { removed: string }) => void)[] = [];
 
-  constructor(initial: SessionView[] = []) {
-    for (const s of initial) this.map.set(s.id, s);
+  /** earlier record of a session that is no longer in memory (ended / older than the restore window) */
+  private loader: (id: string) => SessionView | undefined;
+
+  constructor(initial: SessionView[] = [], loader: (id: string) => SessionView | undefined = () => undefined) {
+    this.loader = loader;
+    const now = Date.now();
+    for (const s of initial) {
+      this.map.set(s.id, s);
+      // still active when the server stopped: count from now on (the gap is settled by normalizeStale)
+      if (ACTIVE.has(s.state)) this.activeSince.set(s.id, now);
+    }
+  }
+
+  /**
+   * Sessions that look active but have been silent for `quietMs` (PC rebooted, terminal closed while the
+   * server was down, a missed Stop) go back to "done". Active time is counted only up to their last event.
+   */
+  normalizeStale(now = Date.now(), quietMs = STALE_AFTER_RESTART_MS): number {
+    let n = 0;
+    for (const s of this.map.values()) {
+      if (!ACTIVE.has(s.state) || now - s.updatedAt < quietMs) continue;
+      const since = this.activeSince.get(s.id);
+      if (since !== undefined && since < s.updatedAt) s.activeMs += s.updatedAt - since;
+      this.activeSince.delete(s.id);
+      s.state = "done";
+      s.zone = ZONE_OF_STATE.done;
+      s.bubble = null;
+      s.apprentices = [];
+      this.emit(s);
+      n++;
+    }
+    return n;
   }
 
   onChange(fn: (s: SessionView | { removed: string }) => void) {
@@ -90,6 +126,22 @@ export class Sessions {
   }
 
   private create(p: HookPayload, now: number): SessionView {
+    const old = this.loader(p.session_id);
+    if (old) {
+      // `claude --resume` of a session we have seen before: same farmer, same XP
+      const live = [...this.map.values()];
+      const s: SessionView = {
+        ...old, state: "idle", zone: "outdoor", tool: null, bubble: null, apprentices: [], levelUpAt: null,
+        updatedAt: now, cwd: p.cwd ?? old.cwd,
+      };
+      if (live.some((x) => x.name === old.name)) {
+        const pick = NAMES.find(([n]) => !live.some((x) => x.name === n));
+        if (pick) [s.name, s.roman] = pick;
+      }
+      if (live.some((x) => x.color === old.color)) s.color = SESSION_COLORS.find((c) => !live.some((x) => x.color === c)) ?? old.color;
+      this.map.set(s.id, s);
+      return s;
+    }
     const used = new Set([...this.map.values()].map((s) => s.name));
     const pick = NAMES.find(([n]) => !used.has(n)) ?? NAMES[this.map.size % NAMES.length];
     const usedColors = new Set([...this.map.values()].map((s) => s.color));
@@ -132,6 +184,9 @@ export class Sessions {
     if (!s) {
       if (p.hook_event_name === "SessionEnd") return null;
       s = this.create(p, now);
+    } else if (now < s.updatedAt - LATE_EVENT_MS) {
+      // an older event delivered late (spool replay after newer live events): keep the newer state
+      return s;
     }
     if (p.cwd && !s.cwd) {
       s.cwd = p.cwd;
@@ -269,6 +324,8 @@ export class Sessions {
 
   /** Periodic housekeeping: long idle -> lounge, refresh live levels. */
   tick(now = Date.now()) {
+    // no event for a long time while "working" usually means the Stop was missed
+    this.normalizeStale(now, STALE_WHILE_RUNNING_MS);
     for (const s of this.map.values()) {
       if ((s.state === "done" || s.state === "idle") && now - s.updatedAt > IDLE_TO_LOUNGE_MS) {
         this.setState(s, "resting", now);

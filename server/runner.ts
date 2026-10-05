@@ -303,6 +303,16 @@ export class Runner {
     this.pushTimers.delete(id);
   }
 
+  /** After a restart: web sessions are not running any more; re-arm the auto push for unpushed work. */
+  async restore() {
+    for (const m of this.metas.values()) {
+      if (!m.branch || !fs.existsSync(m.cwd)) continue;
+      const unpushed = await unpushedCount(m.cwd);
+      if (this.sessions.get(m.id)) this.sessions.patch(m.id, { unpushed });
+      if (unpushed > 0) this.armPush(m.id);
+    }
+  }
+
   private armPush(id: string) {
     this.clearPushTimer(id);
     this.pushTimers.set(id, setTimeout(() => void this.pushNow(id).catch(() => {}), AUTO_PUSH_MS));

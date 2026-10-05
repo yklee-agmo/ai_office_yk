@@ -13,9 +13,15 @@ Claude Code 세션들을 2.5D 아이소메트릭 농장 오피스의 **농부 �
 ## 실행
 
 ```bash
-npm run setup   # 패키지 설치 + 이 PC의 Claude 설정에 hook 등록 + 화면 빌드
-npm start       # 서버 실행 → http://127.0.0.1:4848
+npm run setup            # 패키지 설치 + 이 PC의 Claude 설정에 hook 등록 + 화면 빌드
+npm run service:install  # 로그인할 때 서버가 자동으로 켜지게 (지금도 바로 시작) → http://127.0.0.1:4848
 ```
+
+- 자동 시작: Windows는 작업 스케줄러(권한이 없으면 시작프로그램 폴더), Ubuntu는 systemd 사용자 서비스.
+  `npm run service:status` / `service:logs` / `service:uninstall`. 직접 실행하려면 `npm start`(이미 켜져 있으면 조용히 종료).
+- 서버가 꺼져 있는 동안의 이벤트는 hook이 `~/.ai-office/spool.jsonl`에 쌓아 두고, 서버가 켜질 때 원래 시각 순서대로 반영합니다.
+- PC를 재시작해도 층·계정·세션 기록(이름, 숙련도)이 남고, `claude --resume`으로 다시 연 세션은 같은 농부로 이어집니다.
+  더 이상 돌지 않는 세션은 "완료 후 대기"로 정리되고, 웹 세션의 자동 push 예약도 다시 잡힙니다.
 
 > **hook은 git에 들어 있지 않습니다.** hook은 PC마다(계정마다) 있는 Claude 사용자 설정(`~/.claude/settings.json`,
 > 추가 계정은 그 계정 폴더)에 저장되고, 이 저장소의 **절대 경로**를 가리킵니다. 그래서

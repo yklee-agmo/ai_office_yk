@@ -31,7 +31,8 @@ const DIST = path.join(ROOT, "web", "dist");
 const MAX_BODY = 1_000_000;
 
 const store = new Store();
-const sessions = new Sessions(store.restore());
+store.prune();
+const sessions = new Sessions(store.restore(), (id) => store.loadSession(id));
 /** project = git repo (same remote on any PC = same floor), else the folder */
 const gitResolver: Resolver = async (cwd) => {
   const info = await gitInfo(cwd);
@@ -51,7 +52,7 @@ function broadcast(msg: ServerMessage) {
 
 sessions.onChange((s) => {
   if ("removed" in s) {
-    store.deleteSession(s.removed);
+    // keep the record (state "ended"): a later `claude --resume` continues with the same name and XP
     broadcast({ type: "removed", id: s.removed });
   } else {
     store.saveSession(s as SessionView);
@@ -129,46 +130,92 @@ export function route(method: string, pattern: string, write: boolean, handler: 
   routes.push([method, new RegExp(`^${pattern.replace(/:[a-z]+/g, "([^/]+)")}$`), write, handler]);
 }
 
-route("POST", "/api/hook", false, async (req, res) => {
-  if (guard.isBrowser(req)) return json(res, 403, { error: "hook endpoint is for Claude Code only" });
-  const payload = JSON.parse(await readBody(req)) as HookPayload & { office_config_dir?: string | null; message?: string };
-  res.writeHead(204).end();
-  const now = Date.now();
-  if (payload?.session_id && payload.hook_event_name) {
-    store.logEvent(payload.session_id, payload.hook_event_name, payload.tool_name ?? null, payload.cwd ?? null, now);
-    const s = sessions.handle(payload, now);
-    if (!s) return;
-    const account = accounts.nameForConfigDir(payload.office_config_dir);
-    if (!runner.meta(s.id) && s.account !== account) sessions.patch(s.id, { account });
-    const managed = runner.view(s.id);
-    if (managed && (s.floor !== managed.floor || !s.managed)) sessions.patch(s.id, managed);
-    else if (payload.cwd && (payload.hook_event_name === "SessionStart" || !floors.get(s.floor))) {
-      void placeOnFloor(s.id, payload.cwd);
-    }
-    const ev = payload.hook_event_name;
-    if (ev === "StopFailure" && payload.error_type === "rate_limit") {
-      // usage limit: mark the account; web sessions switch account (auto) or rest (manual)
-      if (managed) runner.handleLimit(s.id, payload.message);
-      else accounts.markLimited(s.account ?? account, payload.message);
-      pushAccounts();
-    }
-    if (ev === "Notification" && payload.notification_type === "quota_auto_resume_fired") {
+type HookEvent = HookPayload & {
+  office_config_dir?: string | null;
+  office_ts?: number;
+  office_eid?: string;
+  message?: string;
+};
+
+/** ids of recently applied events (a timed-out send may also land in the spool) */
+const seen = new Map<string, number>();
+const SEEN_MAX = 10_000;
+
+/**
+ * Apply one hook event. `replay` = it comes from the spool (the server was down when it happened):
+ * state and XP are updated with its original time, but nothing is started (no commits / account switches).
+ */
+function processHook(payload: HookEvent, replay = false) {
+  if (!payload?.session_id || !payload.hook_event_name) return;
+  if (payload.office_eid) {
+    if (seen.has(payload.office_eid)) return;
+    seen.set(payload.office_eid, Date.now());
+    if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value!);
+  }
+  const now = payload.office_ts ?? Date.now();
+  store.logEvent(payload.session_id, payload.hook_event_name, payload.tool_name ?? null, payload.cwd ?? null, now);
+  const s = sessions.handle(payload, now);
+  if (!s) return;
+  const account = accounts.nameForConfigDir(payload.office_config_dir);
+  if (!runner.meta(s.id) && s.account !== account) sessions.patch(s.id, { account });
+  const managed = runner.view(s.id);
+  if (managed && (s.floor !== managed.floor || !s.managed)) sessions.patch(s.id, managed);
+  else if (payload.cwd && (payload.hook_event_name === "SessionStart" || !floors.get(s.floor))) {
+    void placeOnFloor(s.id, payload.cwd);
+  }
+  const ev = payload.hook_event_name;
+  if (ev === "StopFailure" && payload.error_type === "rate_limit") {
+    // usage limit: mark the account; web sessions switch account (auto) or rest (manual)
+    if (managed && !replay) runner.handleLimit(s.id, payload.message);
+    else accounts.markLimited(s.account ?? account, payload.message, now);
+    pushAccounts();
+  }
+  if (ev === "Notification" && payload.notification_type === "quota_auto_resume_fired") {
+    accounts.clearLimit(s.account ?? account);
+    pushAccounts();
+  }
+  if (ev === "Stop") {
+    // a finished turn proves the account works again
+    if (accounts.limitedUntil(s.account ?? account)) {
       accounts.clearLimit(s.account ?? account);
       pushAccounts();
     }
-    if (ev === "Stop") {
-      // a finished turn proves the account works again
-      if (accounts.limitedUntil(s.account ?? account)) {
-        accounts.clearLimit(s.account ?? account);
-        pushAccounts();
-      }
-    }
-    if (payload.hook_event_name === "Stop") {
-      if (managed) void runner.afterTurn(s.id);
-      else if (s.cwd) void unpushedCount(s.cwd).then((n) => n !== s.unpushed && sessions.patch(s.id, { unpushed: n }));
+    if (managed) void runner.afterTurn(s.id);
+    else if (s.cwd) void unpushedCount(s.cwd).then((n) => n !== s.unpushed && sessions.patch(s.id, { unpushed: n }));
+  }
+}
+
+route("POST", "/api/hook", false, async (req, res) => {
+  if (guard.isBrowser(req)) return json(res, 403, { error: "hook endpoint is for Claude Code only" });
+  const payload = JSON.parse(await readBody(req)) as HookEvent;
+  res.writeHead(204).end();
+  processHook(payload);
+});
+
+const SPOOL = path.join(OFFICE_HOME, "spool.jsonl");
+/** Events the hook could not deliver (server down / slow): apply them in time order, then delete. */
+function replaySpool(): number {
+  if (!fs.existsSync(SPOOL)) return 0;
+  const work = `${SPOOL}.${process.pid}.${Date.now()}`;
+  try {
+    fs.renameSync(SPOOL, work);
+  } catch {
+    return 0;
+  }
+  const events: HookEvent[] = [];
+  for (const line of fs.readFileSync(work, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      events.push(JSON.parse(line) as HookEvent);
+    } catch {
+      // a half-written line - skip
     }
   }
-});
+  events.sort((a, b) => (a.office_ts ?? 0) - (b.office_ts ?? 0));
+  for (const e of events) processHook(e, true);
+  fs.rmSync(work, { force: true });
+  return events.length;
+}
 
 route("GET", "/api/events", false, (req, res) => {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
@@ -246,8 +293,23 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.on("error", (err: NodeJS.ErrnoException) => {
+  if (err.code === "EADDRINUSE") {
+    // auto-start + a manual `npm start`: one server is enough
+    console.log(`[ai-office] port ${PORT} is already in use - another AI Office server is running. Exiting.`);
+    process.exit(0);
+  }
+  throw err;
+});
+
 server.listen(PORT, HOST, () => {
-  console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions, ${floors.list().length} floors)`);
+  // catch up on what happened while the server was down, then tidy sessions that are no longer running
+  const replayed = replaySpool();
+  const settled = sessions.normalizeStale();
+  setInterval(() => replaySpool(), 60_000).unref();
+  void runner.restore();
+  console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions, ${floors.list().length} floors` +
+    `${replayed ? `, ${replayed} spooled events replayed` : ""}${settled ? `, ${settled} stale sessions settled` : ""})`);
   void hookStatus(accounts).then((hooks) => {
     for (const h of hooks.filter((x) => !x.ok)) {
       console.warn(`[ai-office] hook missing for account "${h.account}" (${h.file}) - sessions will not appear. Run: npm run hooks:install (or use the button in the UI)`);

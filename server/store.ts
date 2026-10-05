@@ -78,6 +78,19 @@ export class Store {
   }
 
   /** Sessions that were alive recently (server restart keeps the office populated). */
+  /** Any earlier record of a session (also ended / old ones): a resumed session keeps its farmer and XP. */
+  loadSession(id: string): SessionView | undefined {
+    const row = this.db.prepare("SELECT data FROM sessions WHERE id = ?").get(id) as { data: string } | undefined;
+    return row ? (JSON.parse(row.data) as SessionView) : undefined;
+  }
+
+  /** Forget sessions and events older than `days`. */
+  prune(days = 30, now = Date.now()) {
+    const before = now - days * 24 * 60 * 60_000;
+    this.db.prepare("DELETE FROM sessions WHERE updated_at < ?").run(before);
+    this.db.prepare("DELETE FROM events WHERE ts < ?").run(before);
+  }
+
   restore(now = Date.now()): SessionView[] {
     const rows = this.db.prepare("SELECT data FROM sessions WHERE updated_at > ?")
       .all(now - RESTORE_WINDOW_MS) as { data: string }[];

@@ -384,6 +384,12 @@ office/1007-sensor-data-cleanup-gamja
 - 보안: 쓰기 API는 서버 시작마다 바뀌는 토큰 + 허용된 Origin 필요, hook 엔드포인트는 브라우저 요청 거부.
 - 아직 안 한 것: PR 생성/병합 버튼, 작업 브랜치 정리(worktree 삭제), 견습생 결과를 출하 트럭에 싣는 연출.
 
+### 상시 실행과 재시작 (P2 이후 보강)
+- 자동 시작: `npm run service:install` — Windows 작업 스케줄러(로그온), 관리자 권한이 없으면 시작프로그램 폴더로 대체. Ubuntu systemd 사용자 서비스(부팅 시 시작하려면 `sudo loginctl enable-linger $USER`).
+- 이벤트 보관: 서버가 없으면 hook이 `~/.ai-office/spool.jsonl`에 기록, 서버가 시작할 때와 1분마다 시각 순으로 반영(이벤트 id로 중복 제거, 늦게 온 이벤트는 상태를 되돌리지 않음).
+- 재시작 정리: 10분 넘게 조용한 "작업 중" 세션은 완료로 정리(활동 시간은 마지막 이벤트까지만), 실행 중에도 2시간 무소식이면 정리.
+  종료된 세션 기록은 30일 보관해 `--resume` 시 이름·숙련도를 이어받음. 웹 세션의 미push 커밋은 자동 push 예약을 복원.
+
 ### P2 구현 메모
 - 계정 = 설정 폴더. 기본 계정은 `~/.claude`, 추가 계정은 `~/.ai-office/accounts/<이름>` (`npm run account:add/login/list/remove`).
   추가 계정의 `projects/`는 기본 계정 폴더로 연결되어, 어느 계정에서든 같은 세션을 `--resume`할 수 있다.

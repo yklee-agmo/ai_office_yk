@@ -143,6 +143,27 @@ function sweepClosed(now = Date.now()) {
 }
 setInterval(() => sweepClosed(), 30_000).unref();
 
+/**
+ * Floors nobody needs any more disappear (docs/SPEC.md 2.1): the folder is gone, it was a temp
+ * folder, or a week passed with no farmer and nothing to remember. A floor with summaries or a
+ * Notion mapping stays folded in "빈 층 N개" so its memory is still one click away.
+ */
+function sweepFloors(now = Date.now()) {
+  const activity = store.floorActivity();
+  const withSummaries = store.floorsWithSummaries();
+  const removed = floors.cleanup({
+    live: new Set(sessions.list().map((s) => s.floor)),
+    lastSeen: (key) => activity.get(key) ?? 0,
+    hasTraces: (key) => withSummaries.has(key) || store.getSetting(`notion-map:${key}`) !== null,
+  }, now);
+  for (const f of removed) {
+    knownFloors.delete(f.key);
+    console.log(`[ai-office] floor "${f.name}" (${f.cwd}) removed - nobody works there and it left nothing behind`);
+  }
+  return removed.length;
+}
+setInterval(() => sweepFloors(), 60 * 60_000).unref();
+
 // next things to do over each farmer: recomputed when the state / git state changes, after a turn, and
 // every minute (a terminal user may commit or push by hand)
 const todoTimers = new Map<string, NodeJS.Timeout>();
@@ -621,13 +642,15 @@ server.listen(PORT, HOST, () => {
   setInterval(() => replaySpool(), 60_000).unref();
   void runner.restore();
   for (const f of floors.list()) importFloorHistory(f.key);
+  const sweptFloors = sweepFloors();
   // sessions that worked while the server was down: index them now (summaries follow on their next Stop)
   for (const s of sessions.list()) {
     indexTranscript(s);
     refreshTitle(s);
   }
   console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions, ${floors.list().length} floors` +
-    `${replayed ? `, ${replayed} spooled events replayed` : ""}${settled ? `, ${settled} stale sessions settled` : ""})`);
+    `${replayed ? `, ${replayed} spooled events replayed` : ""}${settled ? `, ${settled} stale sessions settled` : ""}` +
+    `${sweptFloors ? `, ${sweptFloors} empty floors removed` : ""})`);
   void hookStatus(accounts).then((hooks) => {
     for (const h of hooks.filter((x) => !x.ok)) {
       const why = h.badNode ? "runs a bare or missing node" : h.stale ? "points to another folder" : "missing";

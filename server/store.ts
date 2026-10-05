@@ -52,6 +52,27 @@ export class Store {
       .run(f.key, f.name, f.cwd, f.number);
   }
 
+  deleteFloor(key: string) {
+    this.db.prepare("DELETE FROM floors WHERE key = ?").run(key);
+  }
+
+  /** floor key -> last time one of its sessions was heard from (floor sweeping) */
+  floorActivity(): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const r of this.db.prepare("SELECT data, updated_at FROM sessions").all() as { data: string; updated_at: number }[]) {
+      try {
+        const floor = (JSON.parse(r.data) as SessionView).floor;
+        if (floor) out.set(floor, Math.max(out.get(floor) ?? 0, r.updated_at));
+      } catch { /* a half-written row: it only moves the sweep earlier */ }
+    }
+    return out;
+  }
+
+  /** floors that left a summary behind (their memory is worth keeping) */
+  floorsWithSummaries(): Set<string> {
+    return new Set((this.db.prepare("SELECT DISTINCT floor FROM summaries").all() as { floor: string }[]).map((r) => r.floor));
+  }
+
   loadFloors(): FloorView[] {
     return this.db.prepare("SELECT key, name, cwd, number FROM floors ORDER BY number").all() as unknown as FloorView[];
   }

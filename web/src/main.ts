@@ -189,7 +189,8 @@ async function main() {
       for (const s of msg.sessions) panel.update(s);
     } else if (msg.type === "floors") {
       floors = msg.floors;
-      choose();
+      choose(); // a swept floor may be the one on screen
+      refresh(); // redraw the lift: a floor can disappear as well as appear
     } else if (msg.type === "accounts") {
       accountList = msg.accounts;
       accountsPanel.update(msg.mode, msg.accounts);

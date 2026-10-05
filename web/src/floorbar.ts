@@ -1,6 +1,7 @@
 // Elevator panel: one button per floor (project), with the number of sessions and a status dot.
 // Floors nobody works on right now (the window was closed, the work is done) fold into "빈 층 N개" -
-// they are kept, not deleted: the project's history and Notion link come back with the next session.
+// a floor with something to remember is kept, not deleted: the project's history and Notion link come
+// back with the next session. One that left nothing behind is swept by the server (server/floors.ts).
 import "./floorbar.css";
 import type { FloorView, SessionView } from "../../shared/types.ts";
 

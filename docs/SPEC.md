@@ -190,6 +190,12 @@ Windows와 Ubuntu 모두 주력으로 쓴다. 무거운 데이터와 학습 작�
 - 더 오래된 기억이 필요하면 Claude가 기억 검색 도구(MCP 또는 CLI)로 DB를 직접 조회한다.
 - 대화 원본은 Claude Code 기록 파일 그대로 두고, SQLite **FTS5 전문 검색 인덱스**만 만든다. 웹에서 검색 가능.
 - 의미 검색(벡터)은 필요해지면 같은 DB에 sqlite-vec로 추가.
+- **구현 메모 (P3)**
+  - 요약 시점: Stop 후 3분간 새 지시가 없을 때 (UserPromptSubmit이 오면 미룸), SessionEnd 후 5초. 지난 요약 이후 새로 쌓인 대화만, 메시지 4개 이상일 때.
+  - 요약 모델: `claude -p --model haiku` (사용 가능한 계정으로, `AI_OFFICE_INTERNAL=1`이라 오피스 hook에 잡히지 않음). 비밀값 모양 문자열은 저장 전에 가린다.
+  - memory.md는 "남은 일 / 결정사항 / 주의점 / 최근 작업"을 매번 다시 만들고, **"## 직접 메모" 섹션만 손으로 고친 그대로 유지**한다.
+  - 주입: SessionStart(startup·resume·clear·compact) 동기 hook `server/memory-hook.mjs`. worktree 세션은 원래 저장소의 memory.md를 쓴다. 12,000자 넘으면 자른다.
+  - 검색: FTS5 trigram (한국어 3글자 이상은 인덱스, 2글자 단어는 LIKE로 보완). `GET /api/search?q=&floor=|cwd=`, 웹 "🔍 기억", `npm run memory -- search "<키워드>"`.
 - **다른 PC에서 이어받기**: 작업 프로젝트 레포를 pull하고 ai-office를 실행하면 `.office/history/`를 읽어 그 PC의 SQLite를 다시 만든다. 기억은 ai-office 레포가 아니라 **각 작업 프로젝트 레포를 따라 이동**한다.
 
 ### 4.5 PC별 프로젝트 목록 (어느 PC에 무엇이 있는지)
@@ -360,7 +366,7 @@ office/1007-sensor-data-cleanup-gamja
 | P0 ✅ | Node 서버 + hook 수신 + 단일 층 오피스, 캐릭터 상태 이동, 경험치 집계 + 숙련도, 견습생 등장/퇴장 | 터미널 세션이 오피스에 보임 |
 | P1 ✅ | 다중 층(프로젝트), 캐릭터 상세 패널, 웹에서 세션 실행/메시지, git 자동화 (세션 브랜치, 커밋/push, 안전장치) | 웹에서 작업 지시 + 결과 자동 push |
 | P2 ✅ | 다중 계정, Max 확인, 한도 감지, 자동/수동 전환 + resume | 끊김 없는 이어하기 |
-| P3 | 장기 기억 (요약 + history 기록 + memory.md 생성/주입 + FTS5 검색 + 새 PC에서 재구성), 노션 기록 (연동 확인, 규칙 확인, 대기열) | 프로젝트 맥락 유지 + 노션 보고 |
+| P3 ◐ | 장기 기억 ✅ (요약 + history 기록 + memory.md 생성/주입 + FTS5 검색 + 새 PC에서 재구성), 노션 기록 (연동 확인, 규칙 확인, 대기열) | 프로젝트 맥락 유지 + 노션 보고 |
 | P4 | PC별 프로젝트 목록(git registry), LAN 피어 연결, 원격 실행, 층 합치기, Ubuntu 화면 없는 서버 모드 | 다른 PC 작업 파악·제어 |
 | P5 | 실사용 후 아트 보정 (바뀐 상태·연출 반영, 다시 렌더) | 완성도 |
 

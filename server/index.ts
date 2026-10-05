@@ -19,10 +19,12 @@ import { gitInfo, projectKey, unpushedCount } from "./gitops.ts";
 import { Runner } from "./runner.ts";
 import { hookStatus, installHooks } from "./setup.ts";
 import type { PermissionMode } from "./runner.ts";
+import { Memory } from "./memory.ts";
 import { Guard } from "./security.ts";
 import { Sessions } from "./sessions.ts";
 import type { HookPayload } from "./sessions.ts";
 import { OFFICE_HOME, Store } from "./store.ts";
+import { SearchIndex } from "./transcripts.ts";
 
 export const PORT = Number(process.env.AI_OFFICE_PORT ?? 4848);
 const HOST = process.env.AI_OFFICE_HOST ?? "127.0.0.1";
@@ -43,7 +45,37 @@ const floors = new Floors(store, gitResolver);
 const guard = new Guard(PORT, OFFICE_HOME);
 const accounts = new Accounts(store, OFFICE_HOME);
 const runner = new Runner({ floors, sessions, store, accounts, home: OFFICE_HOME });
+const index = new SearchIndex(store.raw);
+const memory = new Memory({ store, accounts, floors, index, home: OFFICE_HOME });
+memory.setSessionLookup((id) => sessions.get(id));
 const clients = new Set<http.ServerResponse>();
+
+/** add the new part of a session's transcript to the search index */
+function indexTranscript(s: SessionView) {
+  if (!s.transcript) return;
+  try {
+    index.indexSession(s.id, s.floor, s.name, s.transcript);
+  } catch (e) {
+    console.warn(`[ai-office] indexing failed for ${s.id}: ${e}`);
+  }
+}
+/** a project that came with .office/history (new PC, fresh DB): load its summaries */
+function importFloorHistory(key: string) {
+  try {
+    const n = memory.importHistory(key);
+    const f = floors.get(key);
+    if (n && f && !fs.existsSync(path.join(f.cwd, ".office", "memory.md"))) memory.writeMemory(key);
+  } catch (e) {
+    console.warn(`[ai-office] history import failed for ${key}: ${e}`);
+  }
+}
+const knownFloors = new Set(floors.list().map((f) => f.key));
+floors.onChange((all) => {
+  for (const f of all) if (!knownFloors.has(f.key)) {
+    knownFloors.add(f.key);
+    importFloorHistory(f.key);
+  }
+});
 
 function broadcast(msg: ServerMessage) {
   const data = `data: ${JSON.stringify(msg)}\n\n`;
@@ -170,6 +202,11 @@ function processHook(payload: HookEvent, replay = false) {
     else accounts.markLimited(s.account ?? account, payload.message, now);
     pushAccounts();
   }
+  if (ev === "UserPromptSubmit") memory.cancel(s.id); // still working: summarize when it goes quiet
+  if (ev === "SessionEnd" && !replay) {
+    indexTranscript(s);
+    memory.schedule(s, 5_000);
+  }
   if (ev === "Notification" && payload.notification_type === "quota_auto_resume_fired") {
     accounts.clearLimit(s.account ?? account);
     pushAccounts();
@@ -179,6 +216,10 @@ function processHook(payload: HookEvent, replay = false) {
     if (accounts.limitedUntil(s.account ?? account)) {
       accounts.clearLimit(s.account ?? account);
       pushAccounts();
+    }
+    if (!replay) {
+      indexTranscript(s);
+      memory.schedule(s);
     }
     if (managed) void runner.afterTurn(s.id);
     else if (s.cwd) void unpushedCount(s.cwd).then((n) => n !== s.unpushed && sessions.patch(s.id, { unpushed: n }));
@@ -232,6 +273,16 @@ route("GET", "/api/events", false, (req, res) => {
 route("GET", "/api/sessions", false, (_req, res) => json(res, 200, sessions.list()));
 route("GET", "/api/floors", false, (_req, res) => json(res, 200, floors.list()));
 route("GET", "/api/health", false, (_req, res) => json(res, 200, { ok: true, sessions: sessions.list().length }));
+/** past conversations + memory summaries; ?floor=<key> or ?cwd=<path> narrows to one project */
+route("GET", "/api/search", false, async (req, res) => {
+  const u = new URL(req.url ?? "/", "http://x");
+  const q = u.searchParams.get("q") ?? "";
+  const limit = Math.min(100, Math.max(1, Number(u.searchParams.get("limit") ?? 20) || 20));
+  let floor = u.searchParams.get("floor") ?? undefined;
+  const cwd = u.searchParams.get("cwd");
+  if (!floor && cwd) floor = (await floors.resolve(cwd)).floor.key;
+  json(res, 200, { results: index.search(q, { floor, limit }) });
+});
 route("GET", "/api/token", false, (_req, res) => json(res, 200, { token: guard.token }));
 route("POST", "/api/sessions", true, async (req, res) => {
   const body = JSON.parse(await readBody(req)) as { floor?: string; prompt?: string; mode?: PermissionMode };
@@ -308,6 +359,9 @@ server.listen(PORT, HOST, () => {
   const settled = sessions.normalizeStale();
   setInterval(() => replaySpool(), 60_000).unref();
   void runner.restore();
+  for (const f of floors.list()) importFloorHistory(f.key);
+  // sessions that worked while the server was down: index them now (summaries follow on their next Stop)
+  for (const s of sessions.list()) indexTranscript(s);
   console.log(`[ai-office] http://${HOST}:${PORT}  (${sessions.list().length} sessions, ${floors.list().length} floors` +
     `${replayed ? `, ${replayed} spooled events replayed` : ""}${settled ? `, ${settled} stale sessions settled` : ""})`);
   void hookStatus(accounts).then((hooks) => {
@@ -317,4 +371,4 @@ server.listen(PORT, HOST, () => {
   });
 });
 
-export { accounts, floors, guard, json, readBody, runner, sessions, store };
+export { accounts, floors, guard, index, json, memory, readBody, runner, sessions, store };

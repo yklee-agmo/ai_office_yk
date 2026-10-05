@@ -64,6 +64,36 @@ export interface SessionView {
   lastError?: string | null;
   /** Claude account the session runs on (AccountView.name), when known */
   account?: string | null;
+  /** Claude Code transcript file (JSONL) of the session */
+  transcript?: string | null;
+}
+
+/** Long-term memory: one summary of a stretch of a session (docs/SPEC.md 4.4). */
+export interface MemorySummary {
+  id: string;
+  sessionId: string;
+  floor: string;
+  project: string;
+  /** farmer name of the session */
+  name: string;
+  from: number;
+  to: number;
+  title: string;
+  decisions: string[];
+  progress: string[];
+  todo: string[];
+  notes: string[];
+  createdAt: number;
+}
+
+export interface SearchHit {
+  sessionId: string;
+  floor: string;
+  name: string;
+  role: string;
+  ts: number;
+  snippet: string;
+  kind: "message" | "summary";
 }
 
 /** A Claude Code account = one config dir (CLAUDE_CONFIG_DIR). "default" is ~/.claude. */

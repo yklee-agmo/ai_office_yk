@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// Register / remove the AI Office hook in Claude Code's user settings (one per PC and per account).
+// Register / remove the AI Office hooks in Claude Code's user settings (one per PC and per account):
+//   server/hook.mjs        async, every event -> forwards activity to the Office server
+//   server/memory-hook.mjs sync, SessionStart -> injects <project>/.office/memory.md into the context
 //   node scripts/hooks.mjs install | uninstall | status [--json] [--settings <path>]
 // Settings file: $CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json.
 // The hook command holds the absolute path of THIS checkout, so run `install` again on every PC
 // and after moving the folder (`npm run setup` does it). Entries pointing at an older checkout
-// (any ".../server/hook.mjs") are recognised as ours and replaced.
+// (any ".../server/hook.mjs" or ".../server/memory-hook.mjs") are recognised as ours and replaced.
 // A timestamped backup is written before every change; other hooks are left alone.
 import fs from "node:fs";
 import os from "node:os";
@@ -13,6 +15,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const HOOK = path.join(ROOT, "server", "hook.mjs").replaceAll("\\", "/");
+export const MEMORY_HOOK = path.join(ROOT, "server", "memory-hook.mjs").replaceAll("\\", "/");
+export const MEMORY_MATCHER = "startup|resume|clear|compact";
 const MARK = "ai-office";
 export const EVENTS = [
   "SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
@@ -28,8 +32,18 @@ export function settingsFile(configDir = process.env.CLAUDE_CONFIG_DIR ?? path.j
 
 const read = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8") || "{}") : {});
 /** any AI Office hook, including ones left by an older checkout path */
-const isOurs = (h) => typeof h?.command === "string" && /node\s+"?[^"]*server\/hook\.mjs"?\s*$/.test(h.command.replaceAll("\\", "/"));
-const isCurrent = (h) => isOurs(h) && h.command.replaceAll("\\", "/").includes(HOOK);
+const OURS = /node\s+"?([^"]*server\/(memory-)?hook\.mjs)"?\s*$/;
+const match = (h) => (typeof h?.command === "string" ? OURS.exec(h.command.replaceAll("\\", "/")) : null);
+const isOurs = (h) => match(h) !== null;
+/** "event" | "memory" for an entry pointing at this checkout, else null */
+const currentKind = (h) => {
+  const m = match(h);
+  if (!m) return null;
+  if (m[2] && m[1].endsWith(MEMORY_HOOK)) return "memory";
+  if (!m[2] && m[1].endsWith(HOOK)) return "event";
+  return null;
+};
+const isCurrent = (h) => currentKind(h) !== null;
 const entries = (settings) => Object.values(settings.hooks ?? {}).flat().flatMap((g) => g.hooks ?? []);
 
 function strip(settings) {
@@ -55,12 +69,17 @@ function write(file, settings) {
   return backup;
 }
 
-/** ok = every event points at this checkout's hook */
+/** ok = every event hook and the SessionStart memory hook point at this checkout, none elsewhere */
 export function status(file = settingsFile()) {
   const all = entries(read(file));
   const ours = all.filter(isOurs).length;
   const current = all.filter(isCurrent).length;
-  return { file, hook: HOOK, ours, current, stale: ours - current, ok: current >= EVENTS.length && ours === current };
+  const events = all.filter((h) => currentKind(h) === "event").length;
+  const memory = all.filter((h) => currentKind(h) === "memory").length;
+  return {
+    file, hook: HOOK, memoryHook: MEMORY_HOOK, ours, current, events, memory, stale: ours - current,
+    ok: events >= EVENTS.length && memory >= 1 && ours === current,
+  };
 }
 
 export function install(file = settingsFile()) {
@@ -71,6 +90,11 @@ export function install(file = settingsFile()) {
     if (WITH_MATCHER.has(ev)) entry.matcher = "*";
     (settings.hooks[ev] ??= []).push(entry);
   }
+  // synchronous: its stdout becomes part of the new session's context
+  settings.hooks.SessionStart.push({
+    matcher: MEMORY_MATCHER,
+    hooks: [{ type: "command", command: `node "${MEMORY_HOOK}"`, timeout: 5 }],
+  });
   return { backup: write(file, settings), ...status(file) };
 }
 
@@ -89,7 +113,7 @@ if (import.meta.url === pathToFileURL(path.resolve(process.argv[1] ?? "")).href)
   if (cmd === "install") {
     const r = install(file);
     if (r.backup) console.log(`backup: ${r.backup}`);
-    console.log(`installed AI Office hook for ${EVENTS.length} events in ${file}`);
+    console.log(`installed AI Office hook for ${EVENTS.length} events + SessionStart memory hook in ${file}`);
   } else if (cmd === "uninstall") {
     const r = uninstall(file);
     if (r.backup) console.log(`backup: ${r.backup}`);
@@ -97,8 +121,8 @@ if (import.meta.url === pathToFileURL(path.resolve(process.argv[1] ?? "")).href)
   } else {
     const s = status(file);
     if (args.includes("--json")) console.log(JSON.stringify(s));
-    else if (s.ok) console.log(`${file}: AI Office hook installed (${s.current} events) -> ${s.hook}`);
-    else if (s.ours) console.log(`${file}: AI Office hook points to another folder (${s.stale} stale entries) - run: npm run hooks:install`);
+    else if (s.ok) console.log(`${file}: AI Office hook installed (${s.events} events + memory) -> ${s.hook}`);
+    else if (s.ours) console.log(`${file}: AI Office hook incomplete or points to another folder (${s.events}/${EVENTS.length} events, memory ${s.memory}, ${s.stale} stale) - run: npm run hooks:install`);
     else console.log(`${file}: AI Office hook not installed - run: npm run hooks:install`);
   }
 }

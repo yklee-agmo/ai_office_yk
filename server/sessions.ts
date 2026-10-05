@@ -188,6 +188,7 @@ export class Sessions {
       // an older event delivered late (spool replay after newer live events): keep the newer state
       return s;
     }
+    if (p.transcript_path && s.transcript !== p.transcript_path) s.transcript = p.transcript_path;
     if (p.cwd && !s.cwd) {
       s.cwd = p.cwd;
       s.project = path.basename(p.cwd);

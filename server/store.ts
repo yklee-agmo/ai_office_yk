@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { FloorView, SessionView } from "../shared/types.ts";
+import type { FloorView, MemorySummary, SessionView } from "../shared/types.ts";
 
 export const OFFICE_HOME = process.env.AI_OFFICE_HOME ?? path.join(os.homedir(), ".ai-office");
 const RESTORE_WINDOW_MS = 12 * 60 * 60_000;
@@ -24,6 +24,9 @@ export class Store {
       CREATE INDEX IF NOT EXISTS events_session ON events(session_id, ts);
       CREATE TABLE IF NOT EXISTS managed (id TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS summaries (
+        id TEXT PRIMARY KEY, session_id TEXT NOT NULL, floor TEXT NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS summaries_floor ON summaries(floor, created_at);
       CREATE TABLE IF NOT EXISTS floors (
         key TEXT PRIMARY KEY, name TEXT NOT NULL, cwd TEXT NOT NULL, number INTEGER NOT NULL);
     `);
@@ -60,6 +63,23 @@ export class Store {
 
   setSetting(key: string, value: string) {
     this.db.prepare("INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)").run(key, value);
+  }
+
+  /** true when the summary was new */
+  saveSummary(m: MemorySummary): boolean {
+    const r = this.db.prepare("INSERT OR IGNORE INTO summaries(id, session_id, floor, data, created_at) VALUES (?, ?, ?, ?, ?)")
+      .run(m.id, m.sessionId, m.floor, JSON.stringify(m), m.createdAt);
+    return Number(r.changes) > 0;
+  }
+
+  summaries(floor: string, limit = 50): MemorySummary[] {
+    return (this.db.prepare("SELECT data FROM summaries WHERE floor = ? ORDER BY created_at DESC LIMIT ?")
+      .all(floor, limit) as { data: string }[]).map((r) => JSON.parse(r.data) as MemorySummary);
+  }
+
+  /** raw handle for modules that keep their own tables (search index) */
+  get raw() {
+    return this.db;
   }
 
   /** Web-launched session metadata (worktree, branch, mode) - survives server restarts. */

@@ -41,6 +41,11 @@ npm run service:install  # 로그인할 때 서버가 자동으로 켜지게 (�
   npm run account:list
   ```
   자동 전환이면 웹에서 시작한 세션이 한도에 걸릴 때 다음 계정으로 같은 세션을 이어갑니다.
+- **장기 기억**: 세션이 3분쯤 조용해지면 새로 쌓인 대화를 저비용 모델(haiku)로 요약해 프로젝트의
+  `.office/history/YYYY-MM.jsonl`(원본 기록)과 `.office/memory.md`(남은 일·결정사항·주의점·최근 작업)를 갱신합니다.
+  새 Claude 세션은 시작할 때 memory.md를 자동으로 읽습니다. memory.md의 **"## 직접 메모"** 섹션은 손으로 고쳐도 유지됩니다.
+  `.office/`를 프로젝트 레포에 커밋해 두면 다른 PC에서도 같은 기억으로 이어집니다 (서버가 history를 읽어 그 PC의 DB를 다시 만듦).
+  지난 대화는 상단 **"🔍 기억"** 또는 `npm run memory -- search "로그인 버그"` / `npm run memory -- show`로 찾습니다.
 - 다른 웹사이트가 API를 호출하지 못하도록, 쓰기 요청은 서버가 시작할 때마다 새로 만드는 토큰과 Origin 검사를 거칩니다.
 
 | 명령 | 설명 |
@@ -49,7 +54,8 @@ npm run service:install  # 로그인할 때 서버가 자동으로 켜지게 (�
 | `npm start` | UI 빌드 후 서버 한 개로 실행 (포트 4848) |
 | `npm run hooks:status` / `hooks:uninstall` | hook 설치 확인 / 제거 (제거 시에도 백업) |
 | `node scripts/demo.mjs` | 가짜 hook 이벤트로 화면 확인 (데모용 서버에 보내기: 스크립트 상단 주석 참고) |
-| `npm test` | 세션 상태 머신 테스트 |
+| `npm run memory -- search "<키워드>"` | 지난 대화·요약 검색 (`show`: 이 프로젝트의 memory.md) |
+| `npm test` | 서버·화면·스크립트 테스트 |
 
 - 서버가 꺼져 있어도 hook은 조용히 넘어갑니다 (비동기, 0.8초 제한, 출력 없음). Claude 작업에는 영향이 없습니다.
 - 데이터: `~/.ai-office/office.db` (PC별 캐시, git에 올라가지 않음). 위치는 `AI_OFFICE_HOME`, 포트는 `AI_OFFICE_PORT`로 변경.
@@ -59,12 +65,13 @@ npm run service:install  # 로그인할 때 서버가 자동으로 켜지게 (�
 ```
 server/   index.ts (HTTP + SSE), sessions.ts (hook 이벤트 → 상태/구역/레벨/견습생), store.ts (SQLite), hook.mjs (Claude hook)
           floors.ts (층=프로젝트), runner.ts (웹에서 claude 실행·계정 전환), gitops.ts (worktree·커밋·push·비밀정보 검사),
-          accounts.ts (계정·한도), security.ts
+          accounts.ts (계정·한도), security.ts, memory.ts (요약 → memory.md), transcripts.ts (대화 읽기·검색 인덱스),
+          memory-hook.mjs (새 세션에 memory.md 주입)
 web/      Vite + PixiJS 화면 (src/office.ts 층, character.ts 농부·견습생, layout.ts 자리·경로,
-          floorbar.ts 층 선택, panel.ts 상세 패널, launch.ts 새 작업, accounts.ts 계정 카드)
+          floorbar.ts 층 선택, panel.ts 상세 패널, launch.ts 새 작업, accounts.ts 계정 카드, search.ts 기억 검색)
 shared/   서버와 화면이 함께 쓰는 타입
 art/      Blender 원본, 모델 생성 스크립트, 스프라이트 렌더 파이프라인
-scripts/  hook 설치, 계정 관리(accounts.mjs), 개발 실행, 데모
+scripts/  hook 설치, 계정 관리(accounts.mjs), 기억 검색(memory.mjs), 서비스 등록, 개발 실행, 데모
 ```
 
 ## 아트 다시 렌더

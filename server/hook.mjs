@@ -16,6 +16,9 @@ const SPOOL = path.join(HOME, "spool.jsonl");
 const SPOOL_MAX = 20 * 1024 * 1024;
 const TIMEOUT_MS = 800;
 
+// the server's own helper runs (memory summaries) must not show up as sessions
+if (process.env.AI_OFFICE_INTERNAL) process.exit(0);
+
 let body = "";
 let done = false;
 

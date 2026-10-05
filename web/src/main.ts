@@ -4,6 +4,7 @@ import { AccountsPanel, accountOptions } from "./accounts.ts";
 import { loadArt } from "./assets.ts";
 import { FloorBar } from "./floorbar.ts";
 import { LaunchDialog } from "./launch.ts";
+import { SearchBox } from "./search.ts";
 import { Office } from "./office.ts";
 import { DetailPanel } from "./panel.ts";
 import type { PanelApi } from "./panel.ts";
@@ -62,6 +63,7 @@ async function main() {
   const panel = new DetailPanel(document.body, panelApi);
   office.onSelect = (s) => panel.show(s);
 
+  new SearchBox($("search"), () => office.currentFloor);
   const bar = new FloorBar(document.body);
   const launch = new LaunchDialog(document.body);
   bar.onNew = (f) => launch.open(f);

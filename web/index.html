@@ -31,6 +31,24 @@
       border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 13px; display: none; }
     code { background: #efe6d8; padding: 1px 5px; border-radius: 4px; }
 
+    /* memory search */
+    .srch-slot { padding: 0 !important; }
+    .srch-btn { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink); padding: 8px 12px; cursor: pointer; }
+    .srch-pop { position: fixed; z-index: 5; width: min(460px, calc(100vw - 24px)); background: var(--card); border: 1px solid var(--line);
+      border-radius: 12px; box-shadow: 0 8px 24px rgba(90, 85, 80, .18); padding: 10px; }
+    .srch-row { display: flex; gap: 8px; align-items: center; }
+    .srch-row input[type=search] { flex: 1; min-width: 0; font: inherit; font-size: 13px; border: 1px solid var(--line);
+      border-radius: 8px; padding: 7px 9px; background: #fff; color: var(--ink); }
+    .srch-scope { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .srch-list { margin-top: 8px; max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+    .srch-hit { border: 1px solid #efe6d8; border-radius: 10px; padding: 7px 9px; background: #fff; }
+    .srch-meta { font-size: 11px; color: var(--muted); }
+    .srch-kind { font-weight: 700; border-radius: 6px; padding: 0 5px; background: #efe6d8; color: var(--ink); }
+    .srch-kind.summary { background: #e6f4e2; color: #3f7a3c; }
+    .srch-text { font-size: 12px; line-height: 1.5; margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
+    .srch-text mark { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1px; }
+    .srch-empty { font-size: 12px; color: var(--muted); padding: 6px; }
+
     /* setup banner (hook missing on this PC) */
     #setup { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; max-width: min(640px, calc(100vw - 32px));
       background: #fff6e0; border: 1px solid #f2c14e; border-radius: 12px; padding: 10px 14px; font-size: 13px;
@@ -96,6 +114,7 @@
     <div class="card"><span id="conn" class="dot"></span><span id="conn-text">연결 중…</span></div>
     <div class="card" id="count">세션 0</div>
     <div class="card" id="accounts"></div>
+    <div class="card" id="search"></div>
   </header>
   <div id="setup" hidden>
     <b>⚠ 이 PC에는 AI Office hook이 설치되지 않았어요.</b>

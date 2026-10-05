@@ -15,7 +15,7 @@
     "hooks:uninstall": "node scripts/hooks.mjs uninstall",
     "hooks:status": "node scripts/hooks.mjs status",
     "typecheck": "tsc --noEmit",
-    "test": "node --test server/*.test.ts"
+    "test": "node --test server/*.test.ts web/src/*.test.ts"
   },
   "devDependencies": {
     "pixi.js": "^8.6.0",

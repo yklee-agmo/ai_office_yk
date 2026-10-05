@@ -56,18 +56,52 @@ function zoneRoute(from: Zone, to: Zone): Zone[] {
   return route;
 }
 
-/** Waypoints from `from` to `to` (excluding `from`). */
+// ---- inside the farm: walk only on the aisles between the beds (rows) and at both ends (columns)
+const FARM_ROWS = [6.3, 8.05, 9.95, 11.65];  // aisle centres: fence|bed3, bed3|bed2, bed2|bed1, bed1|fence
+const FARM_COLUMNS = [0.5, 5.5];
+const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
+
+function nearest(values: number[], v: number) {
+  return values.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) ? x : best));
+}
+
+/** Route between two farm points that never crosses a bed: row -> end column -> row. */
+export function farmRoute(a: Pt, b: Pt): Pt[] {
+  const ra = nearest(FARM_ROWS, a.y);
+  const rb = nearest(FARM_ROWS, b.y);
+  const pts: Pt[] = [];
+  if (!near(a.y, ra)) pts.push({ x: a.x, y: ra });
+  if (ra !== rb) {
+    const col = nearest(FARM_COLUMNS, (a.x + b.x) / 2);
+    pts.push({ x: col, y: ra }, { x: col, y: rb });
+  }
+  if (!near(b.y, rb)) pts.push({ x: b.x, y: rb });
+  pts.push(b);
+  return pts;
+}
+
+/** Waypoints from `from` to `to` (excluding `from`): hubs and fence gaps between zones, aisles inside the farm. */
 export function pathBetween(from: Pt, to: Pt): Pt[] {
   const za = zoneAt(from);
   const zb = zoneAt(to);
-  if (za === zb) return [to];
-  const route = zoneRoute(za, zb);
-  const pts: Pt[] = [HUB[za]];
-  for (let i = 0; i < route.length - 1; i++) {
-    const g = GATES.find((x) => (x.a === route[i] && x.b === route[i + 1]) || (x.b === route[i] && x.a === route[i + 1]))!;
-    pts.push(g.p, HUB[route[i + 1]]);
+  const coarse: Pt[] = [];
+  if (za !== zb) {
+    const route = zoneRoute(za, zb);
+    coarse.push(HUB[za]);
+    for (let i = 0; i < route.length - 1; i++) {
+      const g = GATES.find((x) => (x.a === route[i] && x.b === route[i + 1]) || (x.b === route[i] && x.a === route[i + 1]))!;
+      coarse.push(g.p, HUB[route[i + 1]]);
+    }
   }
-  pts.push(to);
+  coarse.push(to);
+  const pts: Pt[] = [];
+  let prev = from;
+  for (const p of coarse) {
+    const mid = { x: (prev.x + p.x) / 2, y: (prev.y + p.y) / 2 };
+    if (zoneAt(mid) === "farm") pts.push(...farmRoute(prev, p));
+    else pts.push(p);
+    prev = p;
+  }
   return pts;
 }
 
@@ -124,7 +158,7 @@ export function buildSlots(floor: FloorData): Slot[] {
 
   // generic standing room when the nice spots are taken
   const extra: Record<Zone, Pt[]> = {
-    farm: [{ x: 1.2, y: 6.6 }, { x: 4.8, y: 6.6 }, { x: 5.4, y: 11.4 }, { x: 0.8, y: 11.3 }],
+    farm: [{ x: 1.2, y: 6.3 }, { x: 4.8, y: 6.3 }, { x: 5.4, y: 11.4 }, { x: 0.8, y: 11.3 }],
     office: [{ x: 8.9, y: 9.0 }, { x: 11.3, y: 9.0 }, { x: 7.0, y: 6.8 }, { x: 10.0, y: 6.8 }, { x: 11.4, y: 11.0 }],
     lounge: [{ x: 3.2, y: 1.4 }, { x: 4.3, y: 2.6 }, { x: 4.6, y: 3.8 }, { x: 2.6, y: 4.4 }, { x: 4.6, y: 1.2 }],
     outdoor: [{ x: 7.4, y: 1.8 }, { x: 9.8, y: 4.0 }, { x: 8.2, y: 3.3 }, { x: 10.6, y: 2.8 }, { x: 7.0, y: 4.6 }],
@@ -143,7 +177,7 @@ export const SUPERVISE_POINTS: Pt[] = [{ x: 5.4, y: 7.05 }, { x: 5.4, y: 10.9 },
 export const APPRENTICE_POINTS: Pt[] = [
   { x: 1.6, y: 8.05 }, { x: 2.6, y: 8.05 }, { x: 3.6, y: 8.05 }, { x: 4.6, y: 8.05 },
   { x: 1.6, y: 9.95 }, { x: 2.6, y: 9.95 }, { x: 3.6, y: 9.95 }, { x: 4.6, y: 9.95 },
-  { x: 2.2, y: 6.6 }, { x: 3.9, y: 6.6 },
+  { x: 2.2, y: 6.3 }, { x: 3.9, y: 6.3 },
 ];
 
 export const ELEVATOR: Pt = { x: 0.9, y: 4.9 };

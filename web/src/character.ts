@@ -59,17 +59,31 @@ class ApprenticeSprite {
     this.body.set(apprenticeSheet(this.data.kind), name, dir);
     this.tint.set(apprenticeSheet(this.data.kind, true), name, dir);
   }
+  /** waypoints (aisles / fence gaps, see layout.pathBetween) and the goal they lead to */
+  private path: Pt[] = [];
+  private pathGoal: Pt | null = null;
+
   update(dt: number, grid: Grid, home: Pt) {
     if (this.root.scale.x < 1 && !this.gone) this.root.scale.set(Math.min(1, this.root.scale.x + dt * 3));
     const goal = this.delivering ? home : this.target;
-    const dx = goal.x - this.pos.x;
-    const dy = goal.y - this.pos.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 0.05) {
-      const step = Math.min(dist, WALK_MPS * 0.8 * dt);
-      this.pos.x += (dx / dist) * step;
-      this.pos.y += (dy / dist) * step;
-      this.play(this.delivering ? "deliver" : "walk", dirOf(dx, dy));
+    if (!this.pathGoal || Math.hypot(goal.x - this.pathGoal.x, goal.y - this.pathGoal.y) > 0.3) {
+      this.pathGoal = { ...goal };
+      this.path = pathBetween(this.pos, goal);
+    }
+    const next = this.path[0];
+    if (next) {
+      const dx = next.x - this.pos.x;
+      const dy = next.y - this.pos.y;
+      const dist = Math.hypot(dx, dy);
+      const step = WALK_MPS * 0.8 * dt;
+      if (dist <= step) {
+        this.pos = { ...next };
+        this.path.shift();
+      } else {
+        this.pos.x += (dx / dist) * step;
+        this.pos.y += (dy / dist) * step;
+      }
+      if (dist > 0.001) this.play(this.delivering ? "deliver" : "walk", dirOf(dx, dy));
     } else if (this.delivering) {
       this.gone = true;
     } else {
@@ -232,7 +246,7 @@ export class Farmer {
       let sp = this.apprentices.get(a.id);
       if (!sp && showIndividuals) {
         const to = this.apprenticePoints[i % Math.max(1, this.apprenticePoints.length)] ?? this.pos;
-        sp = new ApprenticeSprite(a, { x: this.pos.x + 0.3, y: this.pos.y - 0.3 }, to, this.s.color);
+        sp = new ApprenticeSprite(a, { ...this.pos }, to, this.s.color);
         this.apprentices.set(a.id, sp);
         this.layer.addChild(sp.root);
       }

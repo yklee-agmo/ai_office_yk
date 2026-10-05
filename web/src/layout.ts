@@ -72,6 +72,11 @@ export class Layout {
     return { x: g.origin[0] + p.x * g.x[0] + p.y * g.y[0], y: g.origin[1] + p.x * g.x[1] + p.y * g.y[1] };
   }
 
+  /** middle of the farm: where apprentices come from and hand in their basket when the farmer is elsewhere */
+  get farmHub(): Pt {
+    return this.hubs.get("farm") ?? this.apprenticePoints[0] ?? this.elevator;
+  }
+
   zoneAt(p: Pt): Zone {
     for (const [z, [x0, y0, x1, y1]] of this.zones) if (p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1) return z;
     // on the outer edge: the closest zone

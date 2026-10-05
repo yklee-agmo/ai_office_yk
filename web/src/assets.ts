@@ -48,25 +48,60 @@ export interface LoadedArt {
   props: { prop: FloorProp; texture: Texture }[];
 }
 
-export async function loadArt(): Promise<LoadedArt> {
-  const floor = (await (await fetch(`${BASE}/floor_a.json`)).json()) as FloorData;
-  const [base, atlas] = await Promise.all([
-    Assets.load<Texture>(`${BASE}/${floor.base.image}`),
-    Assets.load<Texture>(`${BASE}/${floor.props.image}`),
-  ]);
+/**
+ * Camera views of the floor (art/floor.config.json): the same room rendered from four sides
+ * (turn 0..3, 90° apart, the walls in front left out) and from straight above.
+ */
+export interface View { turn: 0 | 1 | 2 | 3; top: boolean }
+export const viewFile = (v: View) => (v.top ? "floor_a_top" : v.turn === 0 ? "floor_a" : `floor_a_r${v.turn}`);
+
+const floors = new Map<string, Promise<LoadedArt>>();
+
+/** floor image, props and grid of one view (loaded once, then cached) */
+export function loadFloor(v: View): Promise<LoadedArt> {
+  const name = viewFile(v);
+  let p = floors.get(name);
+  if (!p) {
+    p = (async () => {
+      const floor = (await (await fetch(`${BASE}/${name}.json`)).json()) as FloorData;
+      const [base, atlas] = await Promise.all([
+        Assets.load<Texture>(`${BASE}/${floor.base.image}`),
+        Assets.load<Texture>(`${BASE}/${floor.props.image}`),
+      ]);
+      const props = floor.props.items.map((prop) => ({
+        prop,
+        texture: new Texture({ source: atlas.source, frame: new Rectangle(prop.frame.x, prop.frame.y, prop.frame.w, prop.frame.h) }),
+      }));
+      return { floor, base, props };
+    })();
+    p.catch(() => floors.delete(name));
+    floors.set(name, p);
+  }
+  return p;
+}
+
+export async function loadArt(v: View = { turn: 0, top: false }): Promise<LoadedArt> {
   const loaded = await Promise.all(SHEETS.map((n) => Assets.load<Spritesheet>(`${BASE}/${n}.json`)));
   SHEETS.forEach((n, i) => sheets.set(n, loaded[i]));
-  const props = floor.props.items.map((prop) => ({
-    prop,
-    texture: new Texture({ source: atlas.source, frame: new Rectangle(prop.frame.x, prop.frame.y, prop.frame.w, prop.frame.h) }),
-  }));
-  return { floor, base, props };
+  return loadFloor(v);
 }
+
+/**
+ * Character sheets are drawn for the default camera. Turning the camera by 90° makes a farmer that
+ * faces "sw" in the world look like the next direction on screen, so directions are shifted here.
+ */
+const DIRS: Dir[] = ["sw", "se", "ne", "nw"];
+let viewTurn = 0;
+export function setViewTurn(turn: number) {
+  viewTurn = ((turn % 4) + 4) % 4;
+}
+export const screenDir = (d: Dir): Dir => DIRS[(DIRS.indexOf(d) - viewTurn + 4) % 4];
 
 /** Animation `<sheet>_<anim>_<dir>` (or a static sheet's single frame). */
 const animCache = new Map<string, Anim | null>();
 
-export function anim(sheet: string, name: string | null, dir: Dir | null): Anim | null {
+export function anim(sheet: string, name: string | null, worldDir: Dir | null): Anim | null {
+  const dir = worldDir && screenDir(worldDir);
   const key = [sheet, name, dir].filter(Boolean).join("_");
   if (animCache.has(key)) return animCache.get(key)!;
   const s = sheets.get(sheet);

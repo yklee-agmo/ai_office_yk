@@ -7,6 +7,7 @@ import { LaunchDialog } from "./launch.ts";
 import { NotionCard } from "./notion.ts";
 import { NotifyCard } from "./notify.ts";
 import { SearchBox } from "./search.ts";
+import { ViewBar } from "./viewbar.ts";
 import { Office } from "./office.ts";
 import { DetailPanel } from "./panel.ts";
 import type { PanelApi } from "./panel.ts";
@@ -47,7 +48,8 @@ async function main() {
   const art = await loadArt();
   const office = new Office(app, art, $("tip"));
   app.stage.addChild(office.world);
-  office.enableCamera(art.floor.base.w, art.floor.base.h);
+  office.enableCamera();
+  new ViewBar(document.body, office);
 
   const sid = (id: string) => encodeURIComponent(id);
   const panelApi: PanelApi = {

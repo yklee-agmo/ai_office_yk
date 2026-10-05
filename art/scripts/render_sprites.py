@@ -16,7 +16,7 @@ import tempfile
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -288,16 +288,29 @@ def render_floor(scene, cam, cfg, spec, out_dir, tmp):
     name = spec["name"]
     w, h = spec["size"]
     setup_render(scene, w, h)
-    place_camera(cam, cfg, Vector(spec["anchorWorld"]), w, h)
+    # other views of the same floor: "camera" overrides (rotated azimuth, top view), "hide" drops the
+    # walls that would stand between the camera and the floor, lights turn with the camera
+    view_cfg = {**cfg, "camera": {**cfg["camera"], **spec.get("camera", {})}}
+    anchor = Vector(spec["anchorWorld"])
+    place_camera(cam, view_cfg, anchor, w, h)
     set_shift(cam, spec["anchorPx"], w, h)
     r = scene.render
     hidden = {o: o.hide_render for o in scene.objects}
     holdout = {o: getattr(o, "is_holdout", False) for o in scene.objects}
+    lights = [o for o in scene.objects if o.type == "LIGHT"]
+    light_mw = {o: o.matrix_world.copy() for o in lights}
+    turn = math.radians(spec.get("lightTurnDeg", view_cfg["camera"]["azimuthDeg"] - cfg["camera"]["azimuthDeg"]))
+    if turn:
+        about = Matrix.Translation(anchor) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Translation(-anchor)
+        for o in lights:
+            o.matrix_world = about @ light_mw[o]
+    dropped = with_children(spec.get("hide", []))
 
     # 1) background: base + props together so shadows and occlusion are baked in
     show = set()
     for cname in spec["base"] + [spec["props"]]:
         show |= set(bpy.data.collections[cname].all_objects)
+    show -= dropped
     for o in scene.objects:
         if o.type not in ("CAMERA", "LIGHT"):
             o.hide_render = o not in show
@@ -306,7 +319,7 @@ def render_floor(scene, cam, cfg, spec, out_dir, tmp):
     bpy.ops.render.render(write_still=True)
 
     # 2) props: each top-level object alone, everything else held out
-    props = [o for o in bpy.data.collections[spec["props"]].objects if o.parent is None]
+    props = [o for o in bpy.data.collections[spec["props"]].objects if o.parent is None and o not in dropped]
     pad = spec.get("padding", 4)
     crops, meta = [], []
     for prop in props:
@@ -339,6 +352,8 @@ def render_floor(scene, cam, cfg, spec, out_dir, tmp):
         o.is_holdout = v
     for o, v in hidden.items():
         o.hide_render = v
+    for o, mw in light_mw.items():
+        o.matrix_world = mw
 
     positions, (AW, AH) = pack_shelves([(m["w"], m["h"]) for m in meta])
     atlas = np.zeros((AH, AW, 4), dtype=np.float32)

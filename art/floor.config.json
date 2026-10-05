@@ -1,23 +1,374 @@
 {
   "pixelsPerMeter": 90.5097,
-  "camera": { "elevationDeg": 30, "azimuthDeg": 45, "distance": 40 },
-  "directions": { "sw": 0, "se": 90, "ne": 180, "nw": 270 },
+  "camera": {
+    "elevationDeg": 30,
+    "azimuthDeg": 45,
+    "distance": 40
+  },
+  "directions": {
+    "sw": 0,
+    "se": 90,
+    "ne": 180,
+    "nw": 270
+  },
   "sprites": [
     {
       "type": "floor",
       "name": "floor_a",
-      "size": [2160, 1300],
-      "anchorWorld": [8, 8, 0],
-      "anchorPx": [1080, 690],
-      "base": ["FLOOR_Base"],
+      "size": [
+        2160,
+        1300
+      ],
+      "anchorWorld": [
+        8,
+        8,
+        0
+      ],
+      "anchorPx": [
+        1080,
+        690
+      ],
+      "base": [
+        "FLOOR_Base"
+      ],
       "props": "FLOOR_Props",
       "spots": "FLOOR_Spots",
       "zones": {
-        "farm": { "label": "농장", "state": "작업 중", "grid": [0, 8, 8, 16] },
-        "office": { "label": "사무공간", "state": "계획 / 대화", "grid": [8, 8, 16, 16] },
-        "lounge": { "label": "휴게실", "state": "휴식 / 한도", "grid": [0, 0, 8, 8] },
-        "outdoor": { "label": "야외", "state": "완료 후 대기", "grid": [8, 0, 16, 8] }
+        "farm": {
+          "label": "농장",
+          "state": "작업 중",
+          "grid": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "office": {
+          "label": "사무공간",
+          "state": "계획 / 대화",
+          "grid": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "lounge": {
+          "label": "휴게실",
+          "state": "휴식 / 한도",
+          "grid": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "outdoor": {
+          "label": "야외",
+          "state": "완료 후 대기",
+          "grid": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
       }
+    },
+    {
+      "type": "floor",
+      "name": "floor_a_r1",
+      "size": [
+        2160,
+        1300
+      ],
+      "anchorWorld": [
+        8,
+        8,
+        0
+      ],
+      "anchorPx": [
+        1080,
+        690
+      ],
+      "base": [
+        "FLOOR_Base"
+      ],
+      "props": "FLOOR_Props",
+      "spots": "FLOOR_Spots",
+      "zones": {
+        "farm": {
+          "label": "농장",
+          "state": "작업 중",
+          "grid": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "office": {
+          "label": "사무공간",
+          "state": "계획 / 대화",
+          "grid": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "lounge": {
+          "label": "휴게실",
+          "state": "휴식 / 한도",
+          "grid": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "outdoor": {
+          "label": "야외",
+          "state": "완료 후 대기",
+          "grid": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      },
+      "camera": {
+        "azimuthDeg": 135
+      },
+      "hide": [
+        "OfficeWall01",
+        "Window01",
+        "Window02",
+        "Whiteboard01",
+        "BulletinBoard01"
+      ]
+    },
+    {
+      "type": "floor",
+      "name": "floor_a_r2",
+      "size": [
+        2160,
+        1300
+      ],
+      "anchorWorld": [
+        8,
+        8,
+        0
+      ],
+      "anchorPx": [
+        1080,
+        690
+      ],
+      "base": [
+        "FLOOR_Base"
+      ],
+      "props": "FLOOR_Props",
+      "spots": "FLOOR_Spots",
+      "zones": {
+        "farm": {
+          "label": "농장",
+          "state": "작업 중",
+          "grid": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "office": {
+          "label": "사무공간",
+          "state": "계획 / 대화",
+          "grid": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "lounge": {
+          "label": "휴게실",
+          "state": "휴식 / 한도",
+          "grid": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "outdoor": {
+          "label": "야외",
+          "state": "완료 후 대기",
+          "grid": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      },
+      "camera": {
+        "azimuthDeg": 225
+      },
+      "hide": [
+        "OfficeWall01",
+        "Window01",
+        "Window02",
+        "Whiteboard01",
+        "BulletinBoard01",
+        "LoungeWall01",
+        "Window03",
+        "Elevator01"
+      ]
+    },
+    {
+      "type": "floor",
+      "name": "floor_a_r3",
+      "size": [
+        2160,
+        1300
+      ],
+      "anchorWorld": [
+        8,
+        8,
+        0
+      ],
+      "anchorPx": [
+        1080,
+        690
+      ],
+      "base": [
+        "FLOOR_Base"
+      ],
+      "props": "FLOOR_Props",
+      "spots": "FLOOR_Spots",
+      "zones": {
+        "farm": {
+          "label": "농장",
+          "state": "작업 중",
+          "grid": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "office": {
+          "label": "사무공간",
+          "state": "계획 / 대화",
+          "grid": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "lounge": {
+          "label": "휴게실",
+          "state": "휴식 / 한도",
+          "grid": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "outdoor": {
+          "label": "야외",
+          "state": "완료 후 대기",
+          "grid": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      },
+      "camera": {
+        "azimuthDeg": 315
+      },
+      "hide": [
+        "LoungeWall01",
+        "Window03",
+        "Elevator01"
+      ]
+    },
+    {
+      "type": "floor",
+      "name": "floor_a_top",
+      "size": [
+        1600,
+        1600
+      ],
+      "anchorWorld": [
+        8,
+        8,
+        0
+      ],
+      "anchorPx": [
+        800,
+        800
+      ],
+      "base": [
+        "FLOOR_Base"
+      ],
+      "props": "FLOOR_Props",
+      "spots": "FLOOR_Spots",
+      "zones": {
+        "farm": {
+          "label": "농장",
+          "state": "작업 중",
+          "grid": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "office": {
+          "label": "사무공간",
+          "state": "계획 / 대화",
+          "grid": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "lounge": {
+          "label": "휴게실",
+          "state": "휴식 / 한도",
+          "grid": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "outdoor": {
+          "label": "야외",
+          "state": "완료 후 대기",
+          "grid": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      },
+      "camera": {
+        "elevationDeg": 90,
+        "azimuthDeg": 0
+      },
+      "hide": [],
+      "lightTurnDeg": 0
     }
-  ]
+  ],
+  "_views": "floor_a = 기본(남동쪽에서 본 시점), _r1~_r3 = 90도씩 돌린 시점(앞쪽 벽 숨김), _top = 위에서 본 시점"
 }

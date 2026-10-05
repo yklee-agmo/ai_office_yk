@@ -228,6 +228,12 @@ export class Farmer {
     this.path = this.grid.pathBetween(this.pos, target);
   }
 
+  /** Apprentices work in the farm only: they meet the farmer there, or the farm hub while the farmer is in another zone. */
+  private crewHome(): Pt {
+    const at = this.supervise ?? this.pos;
+    return this.grid.zoneAt(at) === "farm" ? at : this.grid.farmHub;
+  }
+
   private apprenticePoints: Pt[] = [];
   setApprenticePoints(pts: Pt[]) {
     this.apprenticePoints = pts;
@@ -245,8 +251,8 @@ export class Farmer {
     this.s.apprentices.forEach((a, i) => {
       let sp = this.apprentices.get(a.id);
       if (!sp && showIndividuals) {
-        const to = this.apprenticePoints[i % Math.max(1, this.apprenticePoints.length)] ?? this.pos;
-        sp = new ApprenticeSprite(a, { ...this.pos }, to, this.s.color);
+        const to = this.apprenticePoints[i % Math.max(1, this.apprenticePoints.length)] ?? this.crewHome();
+        sp = new ApprenticeSprite(a, { ...this.crewHome() }, to, this.s.color);
         this.apprentices.set(a.id, sp);
         this.layer.addChild(sp.root);
       }
@@ -341,7 +347,7 @@ export class Farmer {
     this.hud.zIndex = p.y;
 
     // apprentices + crew flag
-    const home = this.supervise ?? this.pos;
+    const home = this.crewHome();
     for (const [id, a] of this.apprentices) {
       a.update(dt, this.grid, home);
       if (a.gone && a.root.alpha <= 0) {

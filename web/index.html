@@ -65,6 +65,17 @@
     .ntn-entry.sent, .ntn-entry.skipped { opacity: .55; }
     .ntf-to { flex: 1; min-width: 160px; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: #fff; color: var(--ink); }
 
+    /* camera toolbar */
+    .viewbar { position: fixed; right: 16px; bottom: 16px; z-index: 4; display: flex; align-items: center; gap: 4px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 4px 14px rgba(90, 85, 80, .12); }
+    .viewbar button { font: inherit; font-size: 15px; min-width: 32px; height: 32px; border: 0; border-radius: 8px;
+      background: transparent; color: var(--ink); cursor: pointer; }
+    .viewbar button:hover { background: #f3ecdf; }
+    .viewbar .vb-top { font-size: 12px; font-weight: 700; padding: 0 10px; border: 1px solid var(--line); }
+    .viewbar .vb-top.on { background: #e6f4e2; border-color: #b9dcb2; color: #2f6a2c; }
+    .viewbar .vb-label { font-size: 12px; color: var(--muted); min-width: 44px; text-align: center; }
+    .viewbar .vb-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
+
     /* setup banner (hook missing on this PC) */
     #setup { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; max-width: min(640px, calc(100vw - 32px));
       background: #fff6e0; border: 1px solid #f2c14e; border-radius: 12px; padding: 10px 14px; font-size: 13px;

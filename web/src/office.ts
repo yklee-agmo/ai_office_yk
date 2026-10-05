@@ -2,8 +2,8 @@
 import { AnimatedSprite, Container, Sprite, Text } from "pixi.js";
 import type { Application } from "pixi.js";
 import type { FloorView, SessionView, Zone } from "../../shared/types.ts";
-import { anim, icon } from "./assets.ts";
-import type { LoadedArt } from "./assets.ts";
+import { anim, icon, loadFloor, setViewTurn } from "./assets.ts";
+import type { LoadedArt, View } from "./assets.ts";
 import { Farmer } from "./character.ts";
 import { Layout } from "./layout.ts";
 import type { Pt, Slot } from "./layout.ts";
@@ -33,21 +33,54 @@ export class Office {
   private app: Application;
   private tip: HTMLElement;
 
+  private base = new Sprite();
+  private labels = new Container();
+  private propSprites: Sprite[] = [];
+  private view: View = { turn: 0, top: false };
+  private floorSize = { w: 0, h: 0 };
+  /** re-fit the camera (set by enableCamera) */
+  private fit: () => void = () => {};
+  /** the camera view changed (toolbar) */
+  onView?: (v: View) => void;
+
   constructor(app: Application, art: LoadedArt, tip: HTMLElement) {
     this.app = app;
     this.tip = tip;
-    this.grid = new Layout(art.floor);
-    this.slots = this.grid.slots;
-    const labels = new Container();
-    this.world.addChild(new Sprite(art.base), labels, this.layer, this.overlay);
+    this.world.addChild(this.base, this.labels, this.layer, this.overlay);
     this.overlay.sortableChildren = true;
     this.layer.sortableChildren = true;
+    this.floorSign = new Text({ text: "", style: {
+      fontSize: 15, fill: "#ffffff", fontWeight: "bold", stroke: { color: "#d9746a", width: 4 } } });
+    this.floorSign.anchor.set(0.5, 1);
+    this.world.addChild(this.floorSign);
+    this.grid = new Layout(art.floor);
+    this.slots = this.grid.slots;
+    this.buildFloor(art);
+    this.truck.visible = false;
+    this.truckWarn.anchor.set(0.5, 0.85);
+    this.truckWarn.scale.set(0.55);
+    this.truckWarn.visible = false;
+    this.layer.addChild(this.truck);
+    this.overlay.addChild(this.truckWarn);
+    app.ticker.add((tk) => this.tick(tk.deltaMS / 1000));
+  }
+
+  /** background, props, zone labels and the floor sign for the current view */
+  private buildFloor(art: LoadedArt) {
+    this.grid = new Layout(art.floor);
+    this.slots = this.grid.slots;
+    this.floorSize = { w: art.floor.base.w, h: art.floor.base.h };
+    this.base.texture = art.base;
+    for (const sp of this.propSprites) sp.destroy();
+    this.propSprites = [];
     for (const { prop, texture } of art.props) {
-      const s = new Sprite(texture);
-      s.position.set(prop.x, prop.y);
-      s.zIndex = prop.sortY;
-      this.layer.addChild(s);
+      const sp = new Sprite(texture);
+      sp.position.set(prop.x, prop.y);
+      sp.zIndex = prop.sortY;
+      this.layer.addChild(sp);
+      this.propSprites.push(sp);
     }
+    for (const c of this.labels.removeChildren()) c.destroy();
     for (const z of Object.values(art.floor.zones)) {
       const [x0, y0, x1, y1] = z.grid;
       const p = this.grid.toPx({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
@@ -56,22 +89,52 @@ export class Office {
       t.anchor.set(0.5);
       t.alpha = 0.45;
       t.position.set(p.x, p.y);
-      labels.addChild(t);
+      this.labels.addChild(t);
     }
     // floor sign over the elevator: "3F · project"
     const sign = this.grid.toPx({ x: this.grid.elevator.x - 0.75, y: this.grid.elevator.y });
-    this.floorSign = new Text({ text: "", style: {
-      fontSize: 15, fill: "#ffffff", fontWeight: "bold", stroke: { color: "#d9746a", width: 4 } } });
-    this.floorSign.anchor.set(0.5, 1);
-    this.floorSign.position.set(sign.x, sign.y - 150);
-    this.world.addChild(this.floorSign);
+    this.floorSign.position.set(sign.x, sign.y - (this.view.top ? 40 : 150));
+  }
+
+  get currentView(): View {
+    return this.view;
+  }
+
+  /** Change the camera: turn 0..3 (90° steps around the room) or straight from above. */
+  async setView(v: { turn: number; top: boolean }) {
+    const next: View = { turn: (((v.turn % 4) + 4) % 4) as View["turn"], top: v.top };
+    if (next.turn === this.view.turn && next.top === this.view.top) return;
+    const art = await loadFloor(next);
+    this.view = next;
+    setViewTurn(next.top ? 0 : next.turn);
+    this.buildFloor(art);
+    // farmers keep their sessions; they are placed again on the new floor picture
+    for (const [id, farmer] of this.farmers) {
+      farmer.destroy();
+      this.farmers.delete(id);
+    }
+    this.hovered = null;
+    for (const s of this.sessions.values()) if (s.floor === this.floor && s.state !== "ended") this.upsert(s, false);
+    this.truckMode = "hidden";
     this.truck.visible = false;
-    this.truckWarn.anchor.set(0.5, 0.85);
-    this.truckWarn.scale.set(0.55);
     this.truckWarn.visible = false;
-    this.layer.addChild(this.truck);
-    this.overlay.addChild(this.truckWarn);
-    app.ticker.add((tk) => this.tick(tk.deltaMS / 1000));
+    this.updateTruck(true);
+    this.fit();
+    this.onView?.(next);
+  }
+
+  /** zoom around the middle of the screen (toolbar buttons) */
+  zoomBy(k: number) {
+    const s = Math.min(3, Math.max(0.3, this.world.scale.x * k));
+    const r = s / this.world.scale.x;
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    this.world.position.set(cx - (cx - this.world.x) * r, cy - (cy - this.world.y) * r);
+    this.world.scale.set(s);
+  }
+
+  resetCamera() {
+    this.fit();
   }
 
   get currentFloor() {
@@ -244,16 +307,35 @@ export class Office {
     } else this.tip.style.display = "none";
   }
 
-  /** Fit the floor in the window; wheel zooms, drag pans. */
-  enableCamera(floorW: number, floorH: number) {
+  /**
+   * Fit the floor in the window; wheel zooms, left-drag pans,
+   * right-drag (or Shift+drag) sideways turns the camera by 90°.
+   */
+  enableCamera() {
     const view = this.app.canvas;
     const fit = () => {
-      const s = Math.min(window.innerWidth / floorW, (window.innerHeight - 40) / floorH) * 0.98;
+      const { w, h } = this.floorSize;
+      const s = Math.min(window.innerWidth / w, (window.innerHeight - 40) / h) * 0.98;
       this.world.scale.set(s);
-      this.world.position.set((window.innerWidth - floorW * s) / 2, 40 + (window.innerHeight - 40 - floorH * s) / 2);
+      this.world.position.set((window.innerWidth - w * s) / 2, 40 + (window.innerHeight - 40 - h * s) / 2);
     };
+    this.fit = fit;
     fit();
     window.addEventListener("resize", fit);
+    view.addEventListener("contextmenu", (e) => e.preventDefault());
+    let turnDrag: { x: number; done: boolean } | null = null;
+    view.addEventListener("pointerdown", (e) => {
+      if (e.button === 2 || (e.button === 0 && e.shiftKey)) turnDrag = { x: e.clientX, done: false };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!turnDrag || turnDrag.done) return;
+      const dx = e.clientX - turnDrag.x;
+      if (Math.abs(dx) > 60) {
+        turnDrag.done = true;
+        void this.setView({ turn: this.view.turn + (dx > 0 ? 1 : -1), top: false });
+      }
+    });
+    window.addEventListener("pointerup", () => (turnDrag = null));
     view.addEventListener("wheel", (e) => {
       e.preventDefault();
       const k = Math.exp(-e.deltaY * 0.0015);
@@ -263,7 +345,9 @@ export class Office {
       this.world.scale.set(s);
     }, { passive: false });
     let drag: { x: number; y: number } | null = null;
-    view.addEventListener("pointerdown", (e) => (drag = { x: e.clientX - this.world.x, y: e.clientY - this.world.y }));
+    view.addEventListener("pointerdown", (e) => {
+      if (e.button === 0 && !e.shiftKey) drag = { x: e.clientX - this.world.x, y: e.clientY - this.world.y };
+    });
     window.addEventListener("pointerup", () => (drag = null));
     window.addEventListener("pointermove", (e) => {
       if (drag) this.world.position.set(e.clientX - drag.x, e.clientY - drag.y);

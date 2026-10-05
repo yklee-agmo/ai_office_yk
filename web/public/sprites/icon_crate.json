@@ -1,0 +1,40 @@
+{
+ "frames": {
+  "icon_crate_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 64
+   },
+   "sourceSize": {
+    "w": 64,
+    "h": 64
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 64
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.84375
+   }
+  }
+ },
+ "animations": {
+  "icon_crate": [
+   "icon_crate_0"
+  ]
+ },
+ "meta": {
+  "image": "icon_crate.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 64,
+   "h": 64
+  },
+  "scale": "1"
+ }
+}

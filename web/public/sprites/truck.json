@@ -1,0 +1,1235 @@
+{
+ "frames": {
+  "truck_parked_sw_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_parked_se_0": {
+   "frame": {
+    "x": 256,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_parked_ne_0": {
+   "frame": {
+    "x": 512,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_parked_nw_0": {
+   "frame": {
+    "x": 768,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_sw_0": {
+   "frame": {
+    "x": 0,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_sw_1": {
+   "frame": {
+    "x": 256,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_sw_2": {
+   "frame": {
+    "x": 512,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_sw_3": {
+   "frame": {
+    "x": 768,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_sw_4": {
+   "frame": {
+    "x": 1024,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_sw_5": {
+   "frame": {
+    "x": 1280,
+    "y": 224,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_se_0": {
+   "frame": {
+    "x": 0,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_se_1": {
+   "frame": {
+    "x": 256,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_se_2": {
+   "frame": {
+    "x": 512,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_se_3": {
+   "frame": {
+    "x": 768,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_se_4": {
+   "frame": {
+    "x": 1024,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_se_5": {
+   "frame": {
+    "x": 1280,
+    "y": 448,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_ne_0": {
+   "frame": {
+    "x": 0,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_ne_1": {
+   "frame": {
+    "x": 256,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_ne_2": {
+   "frame": {
+    "x": 512,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_ne_3": {
+   "frame": {
+    "x": 768,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_ne_4": {
+   "frame": {
+    "x": 1024,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_ne_5": {
+   "frame": {
+    "x": 1280,
+    "y": 672,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_nw_0": {
+   "frame": {
+    "x": 0,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_nw_1": {
+   "frame": {
+    "x": 256,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_nw_2": {
+   "frame": {
+    "x": 512,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_nw_3": {
+   "frame": {
+    "x": 768,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_nw_4": {
+   "frame": {
+    "x": 1024,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_drive_nw_5": {
+   "frame": {
+    "x": 1280,
+    "y": 896,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_sw_0": {
+   "frame": {
+    "x": 0,
+    "y": 1120,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_sw_1": {
+   "frame": {
+    "x": 256,
+    "y": 1120,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_sw_2": {
+   "frame": {
+    "x": 512,
+    "y": 1120,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_sw_3": {
+   "frame": {
+    "x": 768,
+    "y": 1120,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_sw_4": {
+   "frame": {
+    "x": 1024,
+    "y": 1120,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_sw_5": {
+   "frame": {
+    "x": 1280,
+    "y": 1120,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_se_0": {
+   "frame": {
+    "x": 0,
+    "y": 1344,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_se_1": {
+   "frame": {
+    "x": 256,
+    "y": 1344,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_se_2": {
+   "frame": {
+    "x": 512,
+    "y": 1344,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_se_3": {
+   "frame": {
+    "x": 768,
+    "y": 1344,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_se_4": {
+   "frame": {
+    "x": 1024,
+    "y": 1344,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_se_5": {
+   "frame": {
+    "x": 1280,
+    "y": 1344,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_ne_0": {
+   "frame": {
+    "x": 0,
+    "y": 1568,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_ne_1": {
+   "frame": {
+    "x": 256,
+    "y": 1568,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_ne_2": {
+   "frame": {
+    "x": 512,
+    "y": 1568,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_ne_3": {
+   "frame": {
+    "x": 768,
+    "y": 1568,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_ne_4": {
+   "frame": {
+    "x": 1024,
+    "y": 1568,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_ne_5": {
+   "frame": {
+    "x": 1280,
+    "y": 1568,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_nw_0": {
+   "frame": {
+    "x": 0,
+    "y": 1792,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_nw_1": {
+   "frame": {
+    "x": 256,
+    "y": 1792,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_nw_2": {
+   "frame": {
+    "x": 512,
+    "y": 1792,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_nw_3": {
+   "frame": {
+    "x": 768,
+    "y": 1792,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_nw_4": {
+   "frame": {
+    "x": 1024,
+    "y": 1792,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  },
+  "truck_stuck_nw_5": {
+   "frame": {
+    "x": 1280,
+    "y": 1792,
+    "w": 256,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 224
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 224
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7142857142857143
+   }
+  }
+ },
+ "animations": {
+  "truck_parked_sw": [
+   "truck_parked_sw_0"
+  ],
+  "truck_parked_se": [
+   "truck_parked_se_0"
+  ],
+  "truck_parked_ne": [
+   "truck_parked_ne_0"
+  ],
+  "truck_parked_nw": [
+   "truck_parked_nw_0"
+  ],
+  "truck_drive_sw": [
+   "truck_drive_sw_0",
+   "truck_drive_sw_1",
+   "truck_drive_sw_2",
+   "truck_drive_sw_3",
+   "truck_drive_sw_4",
+   "truck_drive_sw_5"
+  ],
+  "truck_drive_se": [
+   "truck_drive_se_0",
+   "truck_drive_se_1",
+   "truck_drive_se_2",
+   "truck_drive_se_3",
+   "truck_drive_se_4",
+   "truck_drive_se_5"
+  ],
+  "truck_drive_ne": [
+   "truck_drive_ne_0",
+   "truck_drive_ne_1",
+   "truck_drive_ne_2",
+   "truck_drive_ne_3",
+   "truck_drive_ne_4",
+   "truck_drive_ne_5"
+  ],
+  "truck_drive_nw": [
+   "truck_drive_nw_0",
+   "truck_drive_nw_1",
+   "truck_drive_nw_2",
+   "truck_drive_nw_3",
+   "truck_drive_nw_4",
+   "truck_drive_nw_5"
+  ],
+  "truck_stuck_sw": [
+   "truck_stuck_sw_0",
+   "truck_stuck_sw_1",
+   "truck_stuck_sw_2",
+   "truck_stuck_sw_3",
+   "truck_stuck_sw_4",
+   "truck_stuck_sw_5"
+  ],
+  "truck_stuck_se": [
+   "truck_stuck_se_0",
+   "truck_stuck_se_1",
+   "truck_stuck_se_2",
+   "truck_stuck_se_3",
+   "truck_stuck_se_4",
+   "truck_stuck_se_5"
+  ],
+  "truck_stuck_ne": [
+   "truck_stuck_ne_0",
+   "truck_stuck_ne_1",
+   "truck_stuck_ne_2",
+   "truck_stuck_ne_3",
+   "truck_stuck_ne_4",
+   "truck_stuck_ne_5"
+  ],
+  "truck_stuck_nw": [
+   "truck_stuck_nw_0",
+   "truck_stuck_nw_1",
+   "truck_stuck_nw_2",
+   "truck_stuck_nw_3",
+   "truck_stuck_nw_4",
+   "truck_stuck_nw_5"
+  ]
+ },
+ "meta": {
+  "image": "truck.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1536,
+   "h": 2016
+  },
+  "scale": "1"
+ }
+}

@@ -192,6 +192,13 @@
       "size": [256, 192],
       "anchorPx": [128, 140],
       "directions": ["sw", "se", "ne", "nw"]
-    }
+    },
+    {"name": "truck", "include": ["Truck"], "rotate": "Truck", "anchorObject": "Truck", "size": [256, 224], "anchorPx": [128, 160], "directions": ["sw", "se", "ne", "nw"], "hide": ["Truck_Mud", "Truck_Puffs"], "anims": {"parked": [1, 1, 1], "drive": {"frames": [1, 24, 6], "show": ["Truck_Puffs"]}, "stuck": {"frames": [101, 124, 6], "show": ["Truck_Mud"]}}},
+    {"name": "icon_warning", "include": ["Icon_Warning"], "anchorObject": "Icon_Warning", "size": [64, 64], "anchorPx": [32, 54]},
+    {"name": "icon_crate", "include": ["Icon_Crate"], "anchorObject": "Icon_Crate", "size": [64, 64], "anchorPx": [32, 54]},
+    {"name": "icon_pin", "include": ["Icon_Pin"], "anchorObject": "Icon_Pin", "size": [64, 64], "anchorPx": [32, 54]},
+    {"name": "icon_star", "include": ["Icon_Star"], "anchorObject": "Icon_Star", "size": [64, 64], "anchorPx": [32, 54]},
+    {"name": "icon_pc", "include": ["Icon_PC"], "anchorObject": "Icon_PC", "size": [64, 64], "anchorPx": [32, 54]},
+    {"name": "icon_mail", "include": ["Icon_Mail"], "anchorObject": "Icon_Mail", "size": [64, 64], "anchorPx": [32, 54]}
   ]
 }

@@ -148,6 +148,86 @@
     a.gotoAndPlay(Math.floor(Math.random() * a.totalFrames));
     world.addChild(a);
   }
+
+  // ---------------------------------------------------------------- A4: effects
+  const icons = {};
+  for (const n of ["warning", "crate", "pin", "star", "pc", "mail"]) {
+    const s = await PIXI.Assets.load(`./icon_${n}.json`);
+    icons[n] = s.textures[`icon_${n}_0`];
+  }
+  const truckSheet = await PIXI.Assets.load("./truck.json");
+  const TOP = 99999;
+
+  function icon(name, gx, gy, lift = 130, scale = 0.6, bob = true) {
+    const [px, py] = toPx(gx, gy);
+    const s = new PIXI.Sprite(icons[name]);
+    s.anchor.set(0.5, 54 / 64); s.scale.set(scale);
+    s.position.set(px, py - lift); s.zIndex = TOP;
+    world.addChild(s);
+    if (bob) app.ticker.add((t) => { s.y = py - lift + Math.sin(performance.now() / 300 + gx) * 3; });
+    return s;
+  }
+  function badge(name, count, x, y) {  // small icon + count, e.g. floor sign "📦 3"
+    const c = new PIXI.Container();
+    const bg = new PIXI.Graphics().roundRect(-4, -14, 52, 28, 14).fill({ color: 0xffffff, alpha: 0.92 })
+      .stroke({ color: 0xd9cbb6, width: 1.5 });
+    const s = new PIXI.Sprite(icons[name]); s.anchor.set(0.5, 0.6); s.scale.set(0.42); s.position.set(12, 0);
+    const t = new PIXI.Text({ text: String(count), style: { fontSize: 14, fill: "#5a5550", fontWeight: "bold" } });
+    t.anchor.set(0, 0.5); t.position.set(28, 0);
+    c.addChild(bg, s, t); c.position.set(x, y); c.zIndex = TOP;
+    world.addChild(c);
+  }
+  function bubble(text, gx, gy, lift = 125) {  // speech bubble with the current tool / task
+    const [px, py] = toPx(gx, gy);
+    const t = new PIXI.Text({ text, style: { fontSize: 12, fill: "#5a5550" } });
+    const w = t.width + 16, h = 24;
+    const g = new PIXI.Graphics()
+      .roundRect(-w / 2, -h, w, h, 10).fill(0xffffff).stroke({ color: 0xd9cbb6, width: 1.5 })
+      .poly([-6, -1, 6, -1, 0, 8]).fill(0xffffff);
+    t.anchor.set(0.5, 0.5); t.position.set(0, -h / 2);
+    const c = new PIXI.Container(); c.addChild(g, t);
+    c.position.set(px, py - lift); c.zIndex = TOP;
+    world.addChild(c);
+  }
+
+  // speech bubbles over working characters
+  bubble("Edit server.ts", 3.0, 9.95);
+  bubble("pytest -q", 1.4, 9.95);
+  bubble("계획 정리 중…", 7.0, 11.25);
+  // ⚠ push conflict: character moved to the office with a warning
+  icon("warning", 7.6, 8.45, 128);
+  // ⭐ level up over the jumping character at the elevator
+  icon("star", 0.9, 4.9, 140, 0.7);
+  // ✉ email sent (usage limit) over the massage chair
+  icon("mail", 3.6, 4.55, 120, 0.55);
+  // floor sign badges: unpushed commits, queued notion records, PCs
+  const [sx, sy] = toPx(0.17, 4.9);
+  badge("crate", 3, sx + 20, sy - 175);
+  badge("pin", 2, sx + 78, sy - 175);
+  badge("pc", 2, sx + 136, sy - 175);
+  // 📌 new memo on the bulletin board
+  icon("pin", 10.9, 11.6, 95, 0.45);
+
+  // shipping truck: drives away on push success / stuck in mud on failure
+  const truckSpot = floor.spots.find((s) => s.pose === "truck");
+  for (const [anim, gx, gy, speed] of [["drive", truckSpot.grid[0], truckSpot.grid[1], 0.15], ["stuck", 11.0, 4.6, 0.2]]) {
+    const [px, py] = toPx(gx, gy);
+    const tr = new PIXI.AnimatedSprite(truckSheet.animations[`truck_${anim}_se`]);
+    tr.anchor.set(128 / 256, 160 / 224); tr.position.set(px, py); tr.zIndex = py;
+    tr.animationSpeed = speed; tr.play(); world.addChild(tr);
+    if (anim === "stuck") icon("warning", gx, gy, 115, 0.55);
+  }
+
+  // grey floor = a floor that lives on another (offline) PC
+  const mini = new PIXI.Sprite(baseTex);
+  mini.scale.set(0.2); mini.position.set(1290, 30);
+  const cm = new PIXI.ColorMatrixFilter(); cm.desaturate(); cm.brightness(0.85, true);
+  mini.filters = [cm]; mini.alpha = 0.8;
+  app.stage.addChild(mini);
+  const cap = new PIXI.Text({ text: "2F · PC-B (오프라인, 10/3)", style: { fontSize: 12, fill: "#8a8580" } });
+  cap.position.set(1300, 245); app.stage.addChild(cap);
+  const pcIcon = new PIXI.Sprite(icons.pc); pcIcon.scale.set(0.4); pcIcon.position.set(1268, 236);
+  pcIcon.filters = [cm]; app.stage.addChild(pcIcon);
 })();
 </script>
 </body>

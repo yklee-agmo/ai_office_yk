@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MemorySummary } from "../shared/types.ts";
-import { parseSummaryJson, redact, renderMemory } from "./memory.ts";
+import { manualSection, parseSummaryJson, redact, renderMemory } from "./memory.ts";
 
 const summary = (over: Partial<MemorySummary>): MemorySummary => ({
   id: "x", sessionId: "s", floor: "f", project: "farm", name: "보리", from: 0, to: new Date(2026, 9, 5).getTime(),
@@ -33,6 +33,33 @@ test("memory.md keeps the manual notes and lists the newest work first", () => {
   assert.ok(!md.includes("- 옛날")); // generated sections are rebuilt
   assert.match(md, /## 남은 일\n- 테스트 추가\n- 예전 일/);
   assert.match(md, /10-05 보리: 토큰 만료는 서버에서 검사/);
+});
+
+test("the manual notes survive but the nesting an older template left behind does not", () => {
+  // what the old renderer produced: its header ended with the heading text, so each rewrite kept the whole
+  // previous file under "직접 메모" - one more copy of memory.md inside memory.md every time
+  const nested = [
+    "# 프로젝트 기억 — farm", "", "> 자동 생성 ('## 직접 메모' 섹션만 유지)", "",
+    "## 남은 일", "- 새 일", "", "## 최근 작업", "- 10-06 보리 — **최신 작업**", "",
+    "## 직접 메모", "- 배포는 금요일 금지", "",
+    "## 최근 작업", "- 10-01 보리 — **지난 작업**", "",
+    "## 직접 메모", "- 배포는 금요일 금지", "",
+  ].join("\n");
+  assert.equal(manualSection(nested), "- 배포는 금요일 금지\n");
+
+  const md = renderMemory("farm", [summary({ title: "새 작업" })], nested);
+  assert.match(md, /## 직접 메모\n- 배포는 금요일 금지/);
+  assert.equal(md.match(/## 직접 메모/g)?.length, 1);
+  assert.equal(md.match(/## 최근 작업/g)?.length, 1);
+  assert.ok(!md.includes("지난 작업"));
+  // and it is now stable: rendering the result again changes nothing
+  assert.equal(renderMemory("farm", [summary({ title: "새 작업" })], md), md);
+});
+
+test("the heading mentioned in the file's own header is not mistaken for the section", () => {
+  const md = renderMemory("farm", [summary({})], null);
+  assert.equal(manualSection(md), "(팀이 직접 남기는 메모. 이 섹션은 자동 정리 때도 그대로 유지됩니다.)\n");
+  assert.equal(manualSection("# 기억\n\n## 결정사항\n- a\n"), null);
 });
 
 test("an empty project gets a valid skeleton", () => {

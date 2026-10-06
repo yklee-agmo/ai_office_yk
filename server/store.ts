@@ -7,6 +7,16 @@ import type { FloorView, MemorySummary, SessionView } from "../shared/types.ts";
 
 export const OFFICE_HOME = process.env.AI_OFFICE_HOME ?? path.join(os.homedir(), ".ai-office");
 const RESTORE_WINDOW_MS = 12 * 60 * 60_000;
+/** indexed transcript messages are kept longer than the session rows: searching old work is the point */
+const MESSAGE_DAYS = 90;
+/** VACUUM only when this much space would come back (it blocks: node:sqlite is synchronous) */
+const VACUUM_MIN_BYTES = 8 * 1024 * 1024;
+/** the WAL file is truncated back to this after a checkpoint instead of staying at its high-water mark */
+const WAL_LIMIT_BYTES = 8 * 1024 * 1024;
+
+export interface PruneCounts {
+  sessions: number; events: number; messages: number; summaryOffsets: number; alerts: number; notionEntries: number;
+}
 
 export class Store {
   private db: DatabaseSync;
@@ -16,6 +26,7 @@ export class Store {
     this.db = new DatabaseSync(file);
     this.db.exec(`
       PRAGMA journal_mode = WAL;
+      PRAGMA journal_size_limit = ${WAL_LIMIT_BYTES};
       CREATE TABLE IF NOT EXISTS sessions (
         id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS events (
@@ -125,11 +136,74 @@ export class Store {
     return row ? (JSON.parse(row.data) as SessionView) : undefined;
   }
 
-  /** Forget sessions and events older than `days`. */
-  prune(days = 30, now = Date.now()) {
-    const before = now - days * 24 * 60 * 60_000;
-    this.db.prepare("DELETE FROM sessions WHERE updated_at < ?").run(before);
-    this.db.prepare("DELETE FROM events WHERE ts < ?").run(before);
+  /** tables other modules own (search index, alerts, Notion queue) exist only after they are constructed */
+  private has(table: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name = ?").get(table);
+  }
+
+  /**
+   * Forget what nobody needs any more. Sessions, their events and the bookkeeping that hangs off them go
+   * after `days`; indexed transcript messages live longer (MESSAGE_DAYS) because searching old work is the
+   * whole point of the index. Without this the search index grows forever - see docs/SPEC.md 3.1.
+   */
+  prune(days = 30, now = Date.now(), messageDays = MESSAGE_DAYS): PruneCounts {
+    const dayMs = 24 * 60 * 60_000;
+    const before = now - days * dayMs;
+    const n = (r: { changes: number | bigint }) => Number(r.changes);
+
+    // the sessions that go: their summary offset goes with them (a resume starts a fresh summary)
+    const gone = (this.db.prepare("SELECT id FROM sessions WHERE updated_at < ?").all(before) as { id: string }[])
+      .map((r) => r.id);
+    const counts: PruneCounts = {
+      sessions: n(this.db.prepare("DELETE FROM sessions WHERE updated_at < ?").run(before)),
+      events: n(this.db.prepare("DELETE FROM events WHERE ts < ?").run(before)),
+      messages: 0, summaryOffsets: 0, alerts: 0, notionEntries: 0,
+    };
+    const dropSetting = this.db.prepare("DELETE FROM settings WHERE key = ?");
+    for (const id of gone) counts.summaryOffsets += n(dropSetting.run(`summary-offset:${id}`));
+
+    // Indexed messages go per session, never per row: dropping a session's messages and its read offset
+    // together is what keeps the two consistent (a half-pruned session would be indexed twice).
+    if (this.has("memory_fts") && this.has("transcript_offsets")) {
+      const stale = (this.db.prepare(
+        "SELECT session_id FROM memory_fts WHERE kind = 'message' GROUP BY session_id HAVING MAX(ts) < ?")
+        .all(now - messageDays * dayMs) as { session_id: string }[]).map((r) => r.session_id);
+      const dropMessages = this.db.prepare("DELETE FROM memory_fts WHERE session_id = ? AND kind = 'message'");
+      const dropOffset = this.db.prepare("DELETE FROM transcript_offsets WHERE session_id = ?");
+      for (const id of stale) {
+        counts.messages += n(dropMessages.run(id));
+        dropOffset.run(id);
+      }
+    }
+
+    // mailed alerts, and the "this problem is already known" markers behind them
+    if (this.has("alerts")) counts.alerts = n(this.db.prepare("DELETE FROM alerts WHERE ts < ?").run(before));
+    for (const r of this.db.prepare("SELECT key, value FROM settings WHERE key LIKE 'alert-active:%'")
+      .all() as { key: string; value: string }[]) {
+      let since = 0;
+      try { since = Number((JSON.parse(r.value) as { since?: number } | null)?.since ?? 0); } catch { /* broken row: drop it */ }
+      if (since < before) dropSetting.run(r.key);
+    }
+
+    // Notion records that reached their final state (still-pending ones wait for the user)
+    if (this.has("notion_queue")) {
+      counts.notionEntries = n(this.db.prepare(
+        "DELETE FROM notion_queue WHERE created_at < ? AND status IN ('sent', 'skipped')").run(before));
+    }
+    return counts;
+  }
+
+  /**
+   * Give the freed space back: fold the WAL into the database file, then rebuild it when enough pages are
+   * free. VACUUM blocks the server (node:sqlite is synchronous), so it only runs when it is worth it.
+   */
+  compact(minFreeBytes = VACUUM_MIN_BYTES): { vacuumed: boolean; freedBytes: number } {
+    this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    const one = (pragma: string) => Number(Object.values(this.db.prepare(`PRAGMA ${pragma}`).get() ?? {})[0] ?? 0);
+    const freedBytes = one("freelist_count") * one("page_size");
+    if (freedBytes < minFreeBytes) return { vacuumed: false, freedBytes };
+    this.db.exec("VACUUM");
+    return { vacuumed: true, freedBytes };
   }
 
   restore(now = Date.now()): SessionView[] {

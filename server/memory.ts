@@ -17,6 +17,9 @@ const QUIET_MS = Number(process.env.AI_OFFICE_SUMMARY_DELAY_MS ?? 3 * 60_000);
 const MIN_MESSAGES = 4;
 const MODEL = process.env.AI_OFFICE_SUMMARY_MODEL ?? "haiku";
 const MANUAL_HEADING = "## 직접 메모";
+/** headings renderMemory writes itself: anything under them is rebuilt, never carried over */
+const GENERATED_HEADINGS = ["## 남은 일", "## 결정사항", "## 주의점", "## 최근 작업", MANUAL_HEADING];
+const MANUAL_DEFAULT = "(팀이 직접 남기는 메모. 이 섹션은 자동 정리 때도 그대로 유지됩니다.)\n";
 const RECENT = 8;
 
 const INSTRUCTION = `아래(표준 입력)는 Claude Code 작업 대화의 일부입니다. 이 프로젝트를 나중에 이어서 작업할 사람을 위한 장기 기억으로 요약하세요.
@@ -57,6 +60,23 @@ const day = (ts: number) => {
   return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+/**
+ * The hand-written notes of an existing memory.md: what follows the "## 직접 메모" heading line, up to the
+ * next generated heading. Both limits matter. The heading is matched as a whole line, so the mention of it
+ * in the file's own header is not mistaken for the section; and cutting at the next generated heading drops
+ * the nesting an older template left behind (it ended its header with the heading text, so every rewrite
+ * kept the whole previous file as "manual notes" - a file that grew a copy of itself each time).
+ */
+export function manualSection(existing: string | null): string | null {
+  if (!existing) return null;
+  const lines = existing.split("\n");
+  const at = lines.findIndex((l) => l.trim() === MANUAL_HEADING);
+  if (at < 0) return null;
+  const tail = lines.slice(at + 1);
+  const end = tail.findIndex((l) => GENERATED_HEADINGS.includes(l.trim()));
+  return (end < 0 ? tail : tail.slice(0, end)).join("\n").replace(/^\s*\n/, "");
+}
+
 /** memory.md from the newest summaries; the "직접 메모" section of the existing file is kept as is. */
 export function renderMemory(project: string, summaries: MemorySummary[], existing: string | null): string {
   const recent = summaries.slice(0, RECENT);
@@ -65,9 +85,7 @@ export function renderMemory(project: string, summaries: MemorySummary[], existi
   const decisions = recent.flatMap((s) => s.decisions.map((d) => `${day(s.to)} ${s.name}: ${d}`)).slice(0, 15);
   const notes = uniq(recent.flatMap((s) => s.notes)).slice(0, 10);
   const work = recent.map((s) => `- ${day(s.to)} ${s.name} — **${s.title}**${s.progress.length ? `: ${s.progress.join(" / ")}` : ""}`);
-  const manual = existing && existing.includes(MANUAL_HEADING)
-    ? existing.slice(existing.indexOf(MANUAL_HEADING) + MANUAL_HEADING.length).replace(/^\s*\n/, "")
-    : "(팀이 직접 남기는 메모. 이 섹션은 자동 정리 때도 그대로 유지됩니다.)\n";
+  const manual = manualSection(existing) ?? MANUAL_DEFAULT;
   const list = (items: string[]) => (items.length ? items.map((x) => `- ${x}`).join("\n") : "- (아직 없음)");
   return [
     `# 프로젝트 기억 — ${project}`,

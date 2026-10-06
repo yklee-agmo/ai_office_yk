@@ -42,7 +42,6 @@ const DIST = path.join(ROOT, "web", "dist");
 const MAX_BODY = 1_000_000;
 
 const store = new Store();
-store.prune();
 const sessions = new Sessions(store.restore(), (id) => store.loadSession(id));
 /** project = git repo (same remote on any PC = same floor), else the folder */
 const gitResolver: Resolver = async (cwd) => {
@@ -163,6 +162,28 @@ function sweepFloors(now = Date.now()) {
   return removed.length;
 }
 setInterval(() => sweepFloors(), 60 * 60_000).unref();
+
+/**
+ * Daily housekeeping (docs/SPEC.md 3.1): the local cache is a cache, so old sessions, their events and the
+ * transcript search index are forgotten and the freed space is given back. It used to run only at startup,
+ * which meant a server left running for weeks never cleaned up at all.
+ */
+const MAINTENANCE_MS = 24 * 60 * 60_000;
+function maintain() {
+  try {
+    const c = store.prune();
+    const { vacuumed, freedBytes } = store.compact();
+    const pruned = c.sessions + c.events + c.messages + c.alerts + c.notionEntries + c.summaryOffsets;
+    if (pruned || vacuumed) {
+      console.log(`[ai-office] cache tidied: ${c.sessions} sessions, ${c.events} events, ${c.messages} indexed messages, ` +
+        `${c.alerts} alerts, ${c.notionEntries} Notion records` +
+        `${vacuumed ? ` - database rebuilt, ${Math.round(freedBytes / 1024 / 1024)}MB back` : ""}`);
+    }
+  } catch (e) {
+    console.warn(`[ai-office] cache tidying failed: ${e}`);
+  }
+}
+setInterval(maintain, MAINTENANCE_MS).unref();
 
 // next things to do over each farmer: recomputed when the state / git state changes, after a turn, and
 // every minute (a terminal user may commit or push by hand)
@@ -637,6 +658,7 @@ server.on("error", (err: NodeJS.ErrnoException) => {
 
 server.listen(PORT, HOST, () => {
   // catch up on what happened while the server was down, then tidy sessions that are no longer running
+  maintain();
   const replayed = replaySpool();
   const settled = sessions.normalizeStale();
   setInterval(() => replaySpool(), 60_000).unref();

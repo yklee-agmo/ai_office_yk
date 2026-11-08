@@ -9,16 +9,31 @@
     :root {
       --bg: #f7f3ea; --ink: #5a5550; --muted: #8a8580; --line: #d9cbb6; --card: #fffdf8;
       --ok: #8ccb8a; --warn: #f2c14e; --bad: #f28c8c;
+      /* 3단 레이아웃: 왼쪽 진행바 | 가운데 오피스 | 오른쪽 터미널 */
+      --rail-w: 268px; --term-w: 400px;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
       font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
-    #app { position: fixed; inset: 0; }
+
+    /* 셸: 위에 상단 바, 아래로 세 칸. 양쪽 패널은 접으면 세로 띠(34px)만 남습니다. */
+    #shell { position: fixed; inset: 0; display: grid;
+      grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--term-w);
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas: "head head head" "rail stage term"; }
+    body.rail-off { --rail-w: 34px; }
+    body.term-off { --term-w: 34px; }
+    @media (max-width: 1400px) { :root { --term-w: 340px; } }
+    @media (max-width: 1180px) { :root { --rail-w: 224px; --term-w: 300px; } }
+
+    #stage { grid-area: stage; position: relative; overflow: hidden; background: var(--bg); min-width: 0; }
+    #app { position: absolute; inset: 0; }
+
     /* top bar: one row that never wraps text. Too narrow → header.compact (icons only, hdrbtn.ts fitHeader),
-       still too narrow → it scrolls sideways (bottom padding keeps the card shadows unclipped). */
-    header { position: fixed; top: 12px; left: 16px; right: 16px; display: flex; gap: 12px; align-items: center;
-      pointer-events: none; z-index: 2; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
-      padding-bottom: 8px; margin-bottom: -8px; scrollbar-width: none; }
+       still too narrow → it scrolls sideways. */
+    header { grid-area: head; display: flex; gap: 12px; align-items: center; padding: 10px 14px 9px;
+      background: var(--bg); border-bottom: 1px solid var(--line); z-index: 5;
+      pointer-events: none; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
     header::-webkit-scrollbar { display: none; }
     header .card { pointer-events: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
       padding: 8px 12px; font-size: 13px; box-shadow: 0 2px 8px rgba(90, 85, 80, .08); flex: none; white-space: nowrap; }
@@ -31,30 +46,29 @@
     header.compact .srch-btn { padding: 8px 10px; }
     header.compact .acc-sum .hb-lbl { display: none; }
     header.compact .acc-sum-on { max-width: 6em; }
-    /* the minimap shares the top row on wide screens: stop the header before it */
-    @media (min-width: 1181px) { header { right: 180px; } }
     @media (max-width: 720px) {
-      header { left: 12px; right: 12px; gap: 6px; }
+      header { padding: 8px 10px; gap: 6px; }
       header.compact h1 .hb-lbl, header.compact #conn-text { display: none; }
       header.compact .card:not(.srch-slot) { padding: 8px 10px; }
     }
     header h1 { margin: 0; font-size: 15px; }
     .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 6px; }
     .dot.on { background: var(--ok); }
-    #tip { position: fixed; z-index: 3; pointer-events: none; background: var(--card); border: 1px solid var(--line);
+    #tip { position: absolute; z-index: 3; pointer-events: none; background: var(--card); border: 1px solid var(--line);
       border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.5; min-width: 180px; display: none;
       box-shadow: 0 4px 12px rgba(90, 85, 80, .15); }
     #tip b { font-size: 13px; }
     #tip .row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
     #tip .row span:last-child { color: var(--ink); }
-    #empty { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2; background: var(--card);
-      border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 13px; display: none; }
+    #empty { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 2; background: var(--card);
+      border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 13px; display: none;
+      max-width: calc(100% - 24px); text-align: center; }
     code { background: #efe6d8; padding: 1px 5px; border-radius: 4px; }
 
     /* memory search */
     .srch-slot { padding: 0 !important; }
     .srch-btn { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink); padding: 8px 12px; cursor: pointer; }
-    .srch-pop { position: fixed; z-index: 5; width: min(460px, calc(100vw - 24px)); background: var(--card); border: 1px solid var(--line);
+    .srch-pop { position: fixed; z-index: 7; width: min(460px, calc(100vw - 24px)); background: var(--card); border: 1px solid var(--line);
       border-radius: 12px; box-shadow: 0 8px 24px rgba(90, 85, 80, .18); padding: 10px; }
     .srch-row { display: flex; gap: 8px; align-items: center; }
     .srch-row input[type=search] { flex: 1; min-width: 0; font: inherit; font-size: 13px; border: 1px solid var(--line);
@@ -85,8 +99,8 @@
     .ntn-entry.sent, .ntn-entry.skipped { opacity: .55; }
     .ntf-to { flex: 1; min-width: 160px; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: #fff; color: var(--ink); }
 
-    /* area counts (top right) */
-    .minimap { position: fixed; top: 12px; right: 16px; z-index: 2; background: var(--card); border: 1px solid var(--line);
+    /* area counts (top right of the office) */
+    .minimap { position: absolute; top: 10px; right: 12px; z-index: 2; background: var(--card); border: 1px solid var(--line);
       border-radius: 12px; padding: 6px 8px 8px; box-shadow: 0 2px 8px rgba(90, 85, 80, .08); user-select: none; }
     .mm-head { font-size: 11px; color: var(--muted); margin: 0 2px 4px; }
     .mm-head b { color: var(--ink); }
@@ -101,10 +115,10 @@
     .mm-lounge { background: #f7e3cf; }
     .mm-outdoor { background: #bfe3a8; }
     .mm-cell.on .mm-num { color: #2f2a26; }
-    @media (max-width: 1180px) { .minimap { top: 64px; } }
+    @media (max-width: 900px) { .minimap { transform: scale(.85); transform-origin: top right; } }
 
     /* camera toolbar */
-    .viewbar { position: fixed; right: 16px; bottom: 16px; z-index: 4; display: flex; align-items: center; gap: 4px;
+    .viewbar { position: absolute; right: 12px; bottom: 12px; z-index: 4; display: flex; align-items: center; gap: 4px;
       background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 4px 14px rgba(90, 85, 80, .12); }
     .viewbar button { font: inherit; font-size: 15px; min-width: 32px; height: 32px; border: 0; border-radius: 8px;
       background: transparent; color: var(--ink); cursor: pointer; }
@@ -115,7 +129,7 @@
     .viewbar .vb-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
 
     /* setup banner (hook missing on this PC) */
-    #setup { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; max-width: min(640px, calc(100vw - 32px));
+    #setup { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 8; max-width: min(640px, calc(100vw - 32px));
       background: #fff6e0; border: 1px solid #f2c14e; border-radius: 12px; padding: 10px 14px; font-size: 13px;
       display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; box-shadow: 0 4px 12px rgba(90, 85, 80, .15); }
     #setup[hidden] { display: none; }
@@ -123,26 +137,6 @@
     #setup button { font: inherit; font-weight: 700; border: 1px solid #c98a00; background: #f2c14e; color: #5a4300;
       border-radius: 8px; padding: 5px 12px; cursor: pointer; }
     #setup .setup-err { color: #c0504d; font-size: 12px; }
-
-    /* elevator panel (floors) */
-    .floorbar { position: fixed; top: 64px; left: 16px; z-index: 2; width: 190px; display: flex; flex-direction: column;
-      gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px;
-      box-shadow: 0 2px 8px rgba(90, 85, 80, .08); max-height: calc(100vh - 90px); overflow: auto; }
-    .floorbar-title { font-size: 12px; color: var(--muted); font-weight: 700; padding: 0 2px 2px; }
-    .floorbar-empty { font-size: 12px; color: var(--muted); padding: 4px 2px; }
-    .floor { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 6px; text-align: left;
-      border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 8px; cursor: pointer;
-      font: inherit; font-size: 12px; color: var(--ink); }
-    .floor:hover { border-color: #c9b6e4; }
-    .floor.on { background: #f3ecdd; border-color: #d9746a; }
-    .floor .num { font-weight: 800; color: #d9746a; }
-    .floor .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-    .floor .meta { color: var(--muted); font-size: 11px; white-space: nowrap; }
-    .floor .meta.busy { color: #4f9a4c; }
-    .floor .meta.warn { color: #c98a00; font-weight: 700; }
-    .floor-new { margin-top: 4px; border: 1px dashed #8ccb8a; background: #f2f9ef; color: #3f7a3c; border-radius: 10px;
-      padding: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .floor-new:hover { background: #e6f4e2; }
 
     /* new task dialog */
     dialog.launch { border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(520px, calc(100vw - 32px));
@@ -166,33 +160,37 @@
       background: #fff; color: var(--ink); cursor: pointer; }
     dialog.launch button.primary { background: #8ccb8a; border-color: #6fb46d; color: #fff; font-weight: 700; }
     @media (max-width: 720px) {
-      .floorbar { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; flex-direction: row; overflow-x: auto; }
-      .floorbar-title { display: none; }
-      .floor { min-width: 150px; }
+      #empty { bottom: 64px; }
     }
   </style>
 </head>
 <body>
-  <div id="app"></div>
-  <header>
-    <div class="card"><h1><span class="hb-ic">🌱</span><span class="hb-lbl">AI Office</span></h1></div>
-    <div class="card"><span id="conn" class="dot"></span><span id="conn-text" class="hb-lbl">연결 중…</span></div>
-    <div class="card" id="count">세션 0</div>
-    <div class="card" id="accounts"></div>
-    <div class="card" id="search"></div>
-    <div class="card" id="notion"></div>
-    <div class="card" id="notify"></div>
-    <div class="card" id="saveall"></div>
-    <div class="card" id="checkoutall"></div>
-  </header>
+  <div id="shell">
+    <header>
+      <div class="card"><h1><span class="hb-ic">🌱</span><span class="hb-lbl">AI Office</span></h1></div>
+      <div class="card"><span id="conn" class="dot"></span><span id="conn-text" class="hb-lbl">연결 중…</span></div>
+      <div class="card" id="count">세션 0</div>
+      <div class="card" id="accounts"></div>
+      <div class="card" id="search"></div>
+      <div class="card" id="notion"></div>
+      <div class="card" id="notify"></div>
+      <div class="card" id="saveall"></div>
+      <div class="card" id="checkoutall"></div>
+    </header>
+    <aside id="rail" aria-label="세션 진행 상황"></aside>
+    <main id="stage">
+      <div id="app"></div>
+      <div id="tip"></div>
+      <div id="empty">아직 세션이 없어요. 터미널에서 <code>claude</code>를 실행하면 엘리베이터에서 농부가 나옵니다.</div>
+    </main>
+    <aside id="term" aria-label="세션 터미널"></aside>
+  </div>
   <div id="setup" hidden>
     <b>⚠ 이 PC에는 AI Office hook이 설치되지 않았어요.</b>
     <span class="setup-msg">그래서 터미널에서 실행한 Claude 세션이 오피스에 나타나지 않아요. hook은 git이 아니라 PC(계정)마다의 Claude 설정에 들어가요.</span>
     <button type="button" id="setup-install">지금 설치</button>
     <span class="setup-err"></span>
   </div>
-  <div id="tip"></div>
-  <div id="empty">아직 세션이 없어요. 터미널에서 <code>claude</code>를 실행하면 엘리베이터에서 농부가 나옵니다.</div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

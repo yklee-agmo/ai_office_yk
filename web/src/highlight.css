@@ -1,0 +1,29 @@
+/* 코드 색: 오피스의 따뜻한 어두운 바탕에 맞춘 highlight.js 테마 (web/src/highlight.ts) */
+.hljs { color: #e6ded2; background: transparent; }
+
+/* 주석·문서 */
+.hljs-comment, .hljs-quote { color: #7b7064; font-style: italic; }
+
+/* 예약어·흐름 */
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-meta .hljs-keyword { color: #c9a0e8; }
+.hljs-built_in, .hljs-class .hljs-title { color: #f2dca2; }
+
+/* 이름 */
+.hljs-title, .hljs-title.function_, .hljs-section, .hljs-name { color: #8fc7d9; }
+.hljs-title.class_, .hljs-title.class_.inherited__ { color: #f2dca2; }
+.hljs-variable, .hljs-template-variable, .hljs-params { color: #e6ded2; }
+.hljs-property, .hljs-attr, .hljs-attribute, .hljs-selector-attr, .hljs-selector-class,
+.hljs-selector-id, .hljs-selector-pseudo { color: #d9c08f; }
+
+/* 값 */
+.hljs-string, .hljs-regexp, .hljs-char.escape_, .hljs-symbol, .hljs-bullet, .hljs-link { color: #9fd98f; }
+.hljs-number, .hljs-operator, .hljs-punctuation { color: #e8c983; }
+.hljs-meta, .hljs-meta .hljs-string { color: #8fa9b8; }
+.hljs-tag { color: #a79a8b; }
+
+/* 문서(마크다운)·차이 */
+.hljs-strong { color: #f3ece1; font-weight: 700; }
+.hljs-emphasis { font-style: italic; }
+.hljs-code { color: #9fd98f; }
+.hljs-addition { color: #9fd98f; background: rgba(159, 217, 143, .08); }
+.hljs-deletion { color: #f0a8a2; background: rgba(240, 168, 162, .08); }

@@ -9,6 +9,9 @@ import { ElevatorDoors } from "./elevator.ts";
 import { Layout } from "./layout.ts";
 import type { Pt, Slot } from "./layout.ts";
 
+/** 바닥 그림을 가운데 칸에 맞출 때 남기는 여백 (px) */
+const FIT_PAD = 16;
+
 export class Office {
   readonly world = new Container();
   private layer = new Container();
@@ -136,8 +139,8 @@ export class Office {
   zoomBy(k: number) {
     const s = Math.min(3, Math.max(0.3, this.world.scale.x * k));
     const r = s / this.world.scale.x;
-    const cx = window.innerWidth / 2;
-    const cy = window.innerHeight / 2;
+    const cx = this.app.screen.width / 2;
+    const cy = this.app.screen.height / 2;
     this.world.position.set(cx - (cx - this.world.x) * r, cy - (cy - this.world.y) * r);
     this.world.scale.set(s);
   }
@@ -331,21 +334,29 @@ export class Office {
     } else this.tip.style.display = "none";
   }
 
+  /** 화면 좌표 → 캔버스 좌표 (캔버스가 창 왼쪽 위에 있지 않으므로 꼭 거쳐야 함) */
+  private local(e: { clientX: number; clientY: number }): Pt {
+    const r = this.app.canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
   /**
-   * Fit the floor in the window; wheel zooms, left-drag pans,
+   * Fit the floor in the middle column; wheel zooms, left-drag pans,
    * right-drag (or Shift+drag) sideways turns the camera by 90°.
    */
   enableCamera() {
     const view = this.app.canvas;
     const fit = () => {
       const { w, h } = this.floorSize;
-      const s = Math.min(window.innerWidth / w, (window.innerHeight - 40) / h) * 0.98;
+      const vw = this.app.screen.width;
+      const vh = this.app.screen.height;
+      const s = Math.min(vw / w, (vh - FIT_PAD) / h) * 0.98;
       this.world.scale.set(s);
-      this.world.position.set((window.innerWidth - w * s) / 2, 40 + (window.innerHeight - 40 - h * s) / 2);
+      this.world.position.set((vw - w * s) / 2, FIT_PAD / 2 + (vh - FIT_PAD - h * s) / 2);
     };
     this.fit = fit;
     fit();
-    window.addEventListener("resize", fit);
+    // 창 크기·패널 접기로 가운데 칸이 바뀌면 main.ts가 app.resize() 뒤에 resetCamera()를 부릅니다.
     view.addEventListener("contextmenu", (e) => e.preventDefault());
     let turnDrag: { x: number; done: boolean } | null = null;
     view.addEventListener("pointerdown", (e) => {
@@ -365,16 +376,21 @@ export class Office {
       const k = Math.exp(-e.deltaY * 0.0015);
       const s = Math.min(3, Math.max(0.3, this.world.scale.x * k));
       const r = s / this.world.scale.x;
-      this.world.position.set(e.clientX - (e.clientX - this.world.x) * r, e.clientY - (e.clientY - this.world.y) * r);
+      const p = this.local(e);
+      this.world.position.set(p.x - (p.x - this.world.x) * r, p.y - (p.y - this.world.y) * r);
       this.world.scale.set(s);
     }, { passive: false });
     let drag: { x: number; y: number } | null = null;
     view.addEventListener("pointerdown", (e) => {
-      if (e.button === 0 && !e.shiftKey) drag = { x: e.clientX - this.world.x, y: e.clientY - this.world.y };
+      if (e.button !== 0 || e.shiftKey) return;
+      const p = this.local(e);
+      drag = { x: p.x - this.world.x, y: p.y - this.world.y };
     });
     window.addEventListener("pointerup", () => (drag = null));
     window.addEventListener("pointermove", (e) => {
-      if (drag) this.world.position.set(e.clientX - drag.x, e.clientY - drag.y);
+      if (!drag) return;
+      const p = this.local(e);
+      this.world.position.set(p.x - drag.x, p.y - drag.y);
     });
     view.addEventListener("dblclick", fit);
   }

@@ -153,10 +153,115 @@ export interface FloorView {
   number: number;
 }
 
+/**
+ * 웹 오른쪽 창에서 도는 진짜 터미널 하나 (server/pty.ts).
+ * kind "shell"  = 내 셸 그대로 (별명 claude1/claude2도 그대로 먹힙니다). id는 sh-로 시작.
+ * kind "claude" = claude를 바로 띄운 터미널. id = Claude 세션 id라 오피스 농부와 1:1로 이어집니다.
+ */
+export interface TerminalView {
+  id: string;
+  kind: "shell" | "claude";
+  cwd: string;
+  floor: string;
+  /** 이 터미널이 쓰는 Claude 계정 (AccountView.name) */
+  account: string | null;
+  cols: number;
+  rows: number;
+  /** 이 터미널에서 도는 claude 프로세스 (창이 사라지면 세션도 퇴근 처리됨) */
+  pid: number;
+  startedAt: number;
+  /** null = 돌고 있음 */
+  exitCode: number | null;
+  /** 다른 터미널에서 돌던 세션을 --resume으로 이어받았는지 */
+  resumed: boolean;
+  /**
+   * 이어받기로 열렸고 원본이 아직 돌고 있어서 대화를 복제(--fork-session)한 경우, 그 원본 세션 id.
+   * 복제본은 새 세션 id로 돌아가므로 원본과 따로 움직입니다. 같은 id로 이어받았으면 null.
+   */
+  forkedFrom: string | null;
+}
+
+/** 층의 목표 (그 프로젝트 CLAUDE.md의 "목표 / 세부 목표 / 데이터 경로" 문단, server/tasks.ts) */
+export interface SubGoal {
+  text: string;
+  done: boolean;
+}
+export interface DataPath {
+  path: string;
+  note: string;
+}
+export interface TasksDoc {
+  /** 최종 목표 (여러 줄) */
+  goal: string;
+  subgoals: SubGoal[];
+  data: DataPath[];
+}
+export interface TasksView extends TasksDoc {
+  /** 읽고 쓰는 파일 */
+  file: string;
+  exists: boolean;
+  /** 파일이 마지막으로 바뀐 시각 (손으로 고친 것을 알아채는 용도) */
+  updatedAt: number | null;
+  /** 목표 말고 다른 글이 더 있는지 */
+  hasOther: boolean;
+}
+
+/** 프로젝트의 자주 쓰는 명령 (<프로젝트>/.claude/commands/, server/commands.ts) */
+export type CommandKind = "md" | "sh";
+export interface CommandItem {
+  /** 파일 이름에서 확장자를 뺀 것 */
+  name: string;
+  /** md = Claude Code 슬래시 명령, sh = 셸 명령 */
+  kind: CommandKind;
+  file: string;
+  /** 한 줄 설명 */
+  description: string;
+  /** 터미널에 넣을 글 ("/이름" 또는 셸 한 줄) */
+  run: string;
+  /** 고치기용 원문 */
+  body: string;
+  updatedAt: number;
+}
+
+/** 프로젝트 폴더 한 겹 (server/tree.ts, 웹 [폴더] 탭) */
+export interface TreeEntry {
+  name: string;
+  dir: boolean;
+  /** 파일 크기 (폴더는 0) */
+  size: number;
+  /** 폴더 안의 항목 수 */
+  children: number;
+  /** 프로젝트 기준 상대 경로 */
+  rel: string;
+}
+export interface TreeView {
+  root: string;
+  rel: string;
+  /** 이 겹의 실제 경로 */
+  path: string;
+  entries: TreeEntry[];
+  /** 너무 많아서 자른 개수 */
+  more: number;
+}
+
+/** 파일 열어 보기 (server/tree.ts readFileView) */
+export interface FileView {
+  rel: string;
+  /** 실제 경로 */
+  path: string;
+  size: number;
+  mtime: number;
+  /** text = 글, image = 그림(주소로 따로 받음), binary·big = 열 수 없음 */
+  kind: "text" | "image" | "binary" | "big";
+  text: string | null;
+  lines: number;
+}
+
 export type ServerMessage =
   | { type: "snapshot"; sessions: SessionView[]; floors: FloorView[] }
   | { type: "floors"; floors: FloorView[] }
   | { type: "accounts"; mode: SwitchMode; accounts: AccountView[] }
+  | { type: "terminals"; terminals: TerminalView[] }
   | { type: "session"; session: SessionView }
   | { type: "removed"; id: string }
   | { type: "notion"; notion: NotionView }

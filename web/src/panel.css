@@ -1,6 +1,7 @@
-/* Session detail panel (right side, bottom sheet on narrow screens). */
+/* Session detail panel: slides over the office column (bottom sheet on narrow screens).
+   It lives inside #stage so it never covers the terminal on the right. */
 .dp {
-  position: fixed; top: 64px; right: 12px; bottom: 12px; width: 360px; z-index: 4;
+  position: absolute; top: 10px; right: 12px; bottom: 12px; width: min(360px, calc(100% - 24px)); z-index: 6;
   display: flex; flex-direction: column;
   background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 6px 24px rgba(90, 85, 80, .14);

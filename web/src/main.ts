@@ -1,9 +1,9 @@
 import { Application } from "pixi.js";
-import type { AccountView, FloorView, ServerMessage, SessionView } from "../../shared/types.ts";
+import type { AccountView, FloorView, SearchHit, ServerMessage, SessionView, TerminalView } from "../../shared/types.ts";
 import { AccountsPanel, accountName, accountOptions } from "./accounts.ts";
 import { fitHeader, initHeader } from "./hdrbtn.ts";
 import { loadArt } from "./assets.ts";
-import { FloorBar } from "./floorbar.ts";
+import { initialFloor, remember } from "./floorpick.ts";
 import { LaunchDialog } from "./launch.ts";
 import { NotionCard } from "./notion.ts";
 import { NotifyCard } from "./notify.ts";
@@ -13,7 +13,12 @@ import { CheckoutAllButton } from "./checkoutall.ts";
 import { showHarvest } from "./harvestlist.ts";
 import { approveNotion } from "./notionapprove.ts";
 import type { NotionApproveApi } from "./notionapprove.ts";
+import { rank } from "./progress.ts";
+import type { CcApi } from "./ccpanes.ts";
+import { FileViewer } from "./fileview.ts";
+import { Rail } from "./rail.ts";
 import { SearchBox } from "./search.ts";
+import { Terminal } from "./terminal.ts";
 import { TodoLayer } from "./todos.ts";
 import { ViewBar } from "./viewbar.ts";
 import { Office } from "./office.ts";
@@ -34,6 +39,22 @@ export class Api {
     if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
     return (await r.json()) as T;
   }
+  /** 파일 올리기: 본문이 파일 그대로, 이름은 헤더로 (server/uploads.ts) */
+  async upload(file: File): Promise<{ path: string }> {
+    const r = await fetch("/api/upload", {
+      method: "POST",
+      headers: {
+        "content-type": file.type || "application/octet-stream",
+        "x-office-filename": encodeURIComponent(file.name),
+        "x-office-token": await this.ensureToken(),
+      },
+      body: file,
+    });
+    const data = (await r.json().catch(() => ({}))) as { path?: string; error?: string };
+    if (!r.ok || !data.path) throw new Error(data.error ?? `${r.status}`);
+    return { path: data.path };
+  }
+
   async post<T>(url: string, body: unknown = {}): Promise<T> {
     const r = await fetch(url, {
       method: "POST",
@@ -47,8 +68,10 @@ export class Api {
 }
 
 async function main() {
+  // 3단: 왼쪽 진행바(#rail) | 가운데 오피스(#stage) | 오른쪽 터미널(#term)
+  const stage = $("stage");
   const app = new Application();
-  await app.init({ resizeTo: window, background: "#f7f3ea", antialias: true, autoDensity: true,
+  await app.init({ resizeTo: stage, background: "#f7f3ea", antialias: true, autoDensity: true,
     resolution: window.devicePixelRatio || 1 });
   $("app").appendChild(app.canvas);
 
@@ -57,7 +80,7 @@ async function main() {
   const office = new Office(app, art, $("tip"));
   app.stage.addChild(office.world);
   office.enableCamera();
-  new ViewBar(document.body, office);
+  new ViewBar(stage, office);
 
   const sid = (id: string) => encodeURIComponent(id);
   const notionApi: NotionApproveApi = {
@@ -87,10 +110,15 @@ async function main() {
     setMode: async (mode) => void (await api.post("/api/accounts/mode", { mode })),
     setLabel: async (name, label) => void (await api.post("/api/accounts/label", { name, label })),
   });
-  const panel = new DetailPanel(document.body, panelApi);
-  office.onSelect = (s) => panel.show(s);
+  const panel = new DetailPanel(stage, panelApi);
+  /** 오른쪽 터미널이 보여 주는 세션 */
+  let selectedId: string | null = null;
+  office.onSelect = (s) => {
+    select(s);
+    panel.show(s);
+  };
   office.onHarvest = (s) => void showHarvest(s, () => api.post(`/api/sessions/${sid(s.id)}/harvest/clear`));
-  const todos = new TodoLayer(document.body, {
+  const todos = new TodoLayer(stage, {
     run: (id, key) => api.post(`/api/sessions/${sid(id)}/todo`, { key }),
     open: (s) => panel.show(s),
     notion: (s) => approveNotion(notionApi, { sessions: [s.id] }, s.name),
@@ -107,13 +135,117 @@ async function main() {
     clockOut: (id) => api.post(`/api/sessions/${sid(id)}/checkout`, {}),
     notion: notionApi,
   });
-  const bar = new FloorBar(document.body);
+  const rail = new Rail($("rail"), {
+    select: (s) => select(s),
+    detail: (s) => {
+      select(s);
+      panel.show(s);
+    },
+  });
+  let terminals: TerminalView[] = [];
+  /** 파일 열어 보기 팝업 (쓸 때 만듭니다) */
+  let viewer: FileViewer | null = null;
+  // 커맨드 센터 탭들이 쓰는 것 (ccpanes.ts / treepane.ts / fileview.ts)
+  const cc: CcApi = {
+    runTodo: (id, key) => api.post(`/api/sessions/${sid(id)}/todo`, { key }),
+    notionTodo: (s) => approveNotion(notionApi, { sessions: [s.id] }, s.name),
+    checkout: (id, body) => (body
+      ? api.post(`/api/sessions/${sid(id)}/checkout`, body)
+      : api.get(`/api/sessions/${sid(id)}/checkout`)),
+    search: async (q, floor) => {
+      const params = new URLSearchParams({ q, limit: "20" });
+      if (floor) params.set("floor", floor);
+      const r = await api.get<{ results: SearchHit[] }>(`/api/search?${params}`);
+      return r.results ?? [];
+    },
+    setAccountMode: async (mode) => void (await api.post("/api/accounts/mode", { mode })),
+    openTerminalAs: async (account) => {
+      const t = await api.post<TerminalView>("/api/terminals", { floor: office.currentFloor, account });
+      term.openedFromPane(t);
+    },
+    renameAccount: async (name, label) => void (await api.post("/api/accounts/label", { name, label })),
+    /**
+     * 세션을 다른 계정으로 옮깁니다. 세션 종류마다 길이 다릅니다.
+     *  - 웹에서 연 터미널: 그 터미널을 닫고 같은 세션을 새 계정으로 다시 엽니다 (대화 그대로)
+     *  - 내 터미널 세션: 새 계정 터미널에서 이어받습니다 (돌고 있으면 대화를 복제)
+     *  - 웹 -p 세션: 서버가 남은 턴을 새 계정으로 이어서 돌립니다
+     */
+    assignAccount: async (s, account) => {
+      const mine = terminals.find((t) => t.id === s.id && t.exitCode === null);
+      if (mine) {
+        await api.post(`/api/terminals/${sid(mine.id)}/kill`);
+        const t = await api.post<TerminalView>("/api/terminals", { resume: s.id, account, fork: false });
+        term.openedFromPane(t);
+        return `${s.name} 세션을 ${accountName(accountList.find((a) => a.name === account) ?? { name: account, label: null } as AccountView)} 계정으로 다시 열었어요. 대화는 그대로예요.`;
+      }
+      if (s.managed) {
+        await api.post(`/api/sessions/${sid(s.id)}/switch`, { account });
+        return "다음 턴부터 그 계정으로 이어서 돌립니다.";
+      }
+      const t = await api.post<TerminalView>("/api/terminals", { resume: s.id, account });
+      term.openedFromPane(t);
+      return t.forkedFrom
+        ? "원본이 내 터미널에서 돌고 있어서, 대화를 복제해 새 세션으로 열었어요. 원본은 그대로 돕니다."
+        : "그 계정의 터미널에서 이 대화를 이어서 열었어요.";
+    },
+    pickFloor: (f) => goFloor(f),
+    newTask: (f) => launch.open(f),
+    tasks: (floor) => api.get(`/api/floors/${sid(floor)}/tasks`),
+    saveTasks: (floor, doc) => api.post(`/api/floors/${sid(floor)}/tasks`, doc),
+    commands: (floor) => api.get(`/api/floors/${sid(floor)}/commands`),
+    saveCommand: (floor, cmd) => api.post(`/api/floors/${sid(floor)}/commands`, cmd),
+    removeCommand: (floor, name, kind) => api.post(`/api/floors/${sid(floor)}/commands`, { name, kind, remove: true }),
+    // 반환형을 적어 둬야 term 정의와 서로 참조하지 않습니다
+    toTerminal: (text: string, run: boolean): void => {
+      term.sendToTerminal(text, run);
+    },
+    tree: (floor, rel) => api.get(`/api/floors/${sid(floor)}/tree?path=${encodeURIComponent(rel)}`),
+    file: (floor, rel) => api.get(`/api/floors/${sid(floor)}/file?path=${encodeURIComponent(rel)}`),
+    fileUrl: (floor, rel) => `/api/floors/${sid(floor)}/file?path=${encodeURIComponent(rel)}&raw=1`,
+    saveFile: (floor, rel, text, mtime) => api.post(`/api/floors/${sid(floor)}/file`, { path: rel, text, mtime }),
+    // 파일 열어 보기 팝업 (처음 열 때 만듭니다)
+    openFile: (floor: string, rel: string): void => {
+      viewer ??= new FileViewer(document.body, cc);
+      viewer.open(floor, rel, floors);
+    },
+  };
+
+  const term = new Terminal($("term"), {
+    turns: (id) => api.get(`/api/sessions/${sid(id)}/turns`),
+    send: async (id, text) => void (await api.post(`/api/sessions/${sid(id)}/message`, { text })),
+    stop: async (id) => void (await api.post(`/api/sessions/${sid(id)}/stop`)),
+    detail: (s) => panel.show(s),
+    openTerminal: (opts) => api.post<TerminalView>("/api/terminals", opts),
+    killTerminal: async (id) => void (await api.post(`/api/terminals/${sid(id)}/kill`)),
+    token: () => api.ensureToken(),
+    upload: (file) => api.upload(file),
+    currentFloor: () => office.currentFloor,
+    // 할 일·기억·계정·층 탭 (ccpanes.ts)
+    cc,
+  });
+  // 새 터미널을 열면 그 id를 고른 것으로 둡니다 (농부는 hook이 올라오면 곧 나타납니다)
+  term.onSelect = (id) => {
+    selectedId = id;
+    rail.setSelected(id);
+  };
+  // 패널을 접거나 창이 바뀌면 가운데 칸 크기가 변함 → 캔버스와 카메라를 다시 맞춤
+  const fitStage = () => {
+    app.resize();
+    office.resetCamera();
+  };
+  rail.onFold = fitStage;
+  term.onFold = fitStage;
+  new ResizeObserver(() => fitStage()).observe(stage);
+  rail.restoreFold(1000);
+  term.restoreFold(1240);
+
   const launch = new LaunchDialog(document.body);
-  bar.onNew = (f) => launch.open(f);
   launch.onSubmit = async (req) => void (await api.post("/api/sessions", req));
   let floors: FloorView[] = [];
   const sessions = () => office.all();
-  bar.onPick = (f) => {
+  /** 층 이동 (오른쪽 [층] 탭에서 고릅니다) */
+  const goFloor = (f: FloorView) => {
+    remember(f.key);
     office.setFloor(f);
     panel.hide();
     refresh();
@@ -121,7 +253,7 @@ async function main() {
 
   const header = document.querySelector("header")!;
   initHeader(header);
-  const minimap = new Minimap(document.body);
+  const minimap = new Minimap(stage);
   const refresh = () => {
     minimap.update(sessions(), office.currentFloor);
     const list = sessions().filter((s) => s.state !== "ended");
@@ -136,19 +268,55 @@ async function main() {
     accountsPanel.setFloorUse(use);
     fitHeader(header);
     $("empty").style.display = list.length ? "none" : "block";
-    bar.render(floors, sessions());
+    autoSelect();
+    rail.render(sessions(), floors, office.currentFloor);
+    term.setContext({ sessions: sessions(), floors, floor: office.currentFloor });
+  };
+
+  /** 터미널을 이 세션으로 (다른 층이면 그 층으로 올라감) */
+  function select(s: SessionView): void {
+    selectedId = s.id;
+    term.select(s.id, s);
+    rail.setSelected(s.id);
+    if (s.floor !== office.currentFloor) {
+      const f = floors.find((x) => x.key === s.floor);
+      if (f) {
+        remember(f.key);
+        office.setFloor(f);
+      }
+    }
+    refresh();
+  }
+
+  /** 고른 세션이 없거나 사라졌으면 이 층에서 가장 급한 세션을 터미널에 올림 */
+  const autoSelect = () => {
+    const list = sessions().filter((s) => s.state !== "ended");
+    const keep = selectedId && (list.some((s) => s.id === selectedId)
+      || terminals.some((t) => t.id === selectedId && t.exitCode === null));
+    if (keep) {
+      const s = sessions().find((x) => x.id === selectedId) ?? null;
+      if (s) term.select(s.id, s); // 방금 연 터미널에 농부가 붙은 경우
+      return;
+    }
+    const next = list.filter((s) => s.floor === office.currentFloor)
+      .sort((a, b) => rank(a) - rank(b) || b.updatedAt - a.updatedAt)[0] ?? null;
+    selectedId = next?.id ?? null;
+    if (next) term.select(next.id, next);
+    else term.clear();
+    rail.setSelected(selectedId);
   };
 
   const choose = () => {
     if (office.currentFloor && floors.some((f) => f.key === office.currentFloor)) return;
-    const f = bar.initialFloor(floors, sessions());
-    bar.pick(f);
+    const f = initialFloor(floors, sessions());
+    remember(f?.key ?? null);
     office.setFloor(f);
   };
 
   const onSession = (s: SessionView) => {
     office.upsert(s);
     panel.update(s);
+    term.update(s);
   };
 
   // hook missing on this PC (fresh clone, another PC, moved folder) -> banner with an install button
@@ -198,6 +366,11 @@ async function main() {
     } else if (msg.type === "accounts") {
       accountList = msg.accounts;
       accountsPanel.update(msg.mode, msg.accounts);
+      term.setAccounts(msg.accounts, msg.mode);
+    } else if (msg.type === "terminals") {
+      terminals = msg.terminals;
+      term.setTerminals(terminals);
+      rail.setTerminals(terminals.filter((t) => t.exitCode === null).map((t) => t.id));
     } else if (msg.type === "notion") notionCard.update(msg.notion);
     else if (msg.type === "notify") notifyCard.update(msg.notify);
     else if (msg.type === "alert") notifyCard.show(msg.alert);

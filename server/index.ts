@@ -9,12 +9,24 @@
 //   POST /api/sessions/:id/message | /stop | /push                                             (token)
 //   GET  /api/sessions/:id/checkout  clock-out checklist; POST { fix?, force? } fixes and clocks out (token)
 //   POST /api/sessions/:id/todo    { key } button of a to-do over the farmer (token)
+//   GET  /api/floors/:key/tasks    the floor's goals, read from its CLAUDE.md; POST writes them back (token)
+//   GET  /api/floors/:key/commands its .claude/commands folder; POST writes or removes one          (token)
+//   GET  /api/floors/:key/tree     one level of the project folder (?path=rel)
+//   GET  /api/floors/:key/file     one file to look at (?path=rel, &raw=1 for images); POST saves it (token)
+//   GET  /api/terminals            real terminals running in the web UI (server/pty.ts)
+//   POST /api/terminals            open one ({ floor | cwd, shell?, account?, resume? })      (token)
+//                                  shell(기본): 내 셸 그대로 / false: claude를 바로
+//                                  resume: 세션이 아직 돌고 있으면 대화를 복제(--fork-session)해서 엽니다
+//   POST /api/terminals/:id/kill   close it                                                   (token)
+//   WS   /api/pty?id=&token=       its keyboard and screen
 //   GET  /*                        built web UI (web/dist) when present
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { FloorView, HarvestFile, NotionMode, ServerMessage, SessionView, SwitchMode } from "../shared/types.ts";
+import { WebSocketServer } from "ws";
+import type { FloorView, HarvestFile, NotionMode, ServerMessage, SessionView, SwitchMode,
+  TerminalView } from "../shared/types.ts";
 import { Accounts } from "./accounts.ts";
 import { Checkout } from "./checkout.ts";
 import { Floors } from "./floors.ts";
@@ -26,6 +38,13 @@ import type { PermissionMode } from "./runner.ts";
 import { Memory } from "./memory.ts";
 import { Notion } from "./notion.ts";
 import { Notifier } from "./notify.ts";
+import { Terminals } from "./pty.ts";
+import { commandsDir, deleteCommand, listCommands, writeCommand } from "./commands.ts";
+import type { CommandKind } from "../shared/types.ts";
+import { readTasks, writeTasks } from "./tasks.ts";
+import { imageMime, readFileView, readTree, resolveIn, writeFileView } from "./tree.ts";
+import type { TasksDoc } from "./tasks.ts";
+import { Uploads } from "./uploads.ts";
 import { closedSessions, processAlive } from "./liveness.ts";
 import { Guard } from "./security.ts";
 import { SessionGit } from "./sessiongit.ts";
@@ -61,6 +80,10 @@ memory.onSummary = (m) => notion.onSummary(m);
 const checkout = new Checkout({ runner, sessions, store, memory, notion });
 const sessionGit = new SessionGit({ sessions, runner, store });
 const harvest = new Harvest();
+/** 오른쪽 창의 진짜 터미널 (pty에서 도는 셸·claude) */
+const terminals = new Terminals({ accounts });
+/** 웹에서 올린 파일 (경로를 터미널에 넣어 주려고 받아 둡니다) */
+const uploads = new Uploads(OFFICE_HOME);
 
 /** 수확물: add files to the farmer's crate (only when something new turned up) */
 function addHarvest(id: string, files: HarvestFile[]) {
@@ -120,6 +143,27 @@ function broadcast(msg: ServerMessage) {
   for (const res of clients) res.write(data);
 }
 
+const terminalsMessage = (): ServerMessage => ({ type: "terminals", terminals: terminals.list() });
+/**
+ * 웹에서 연 터미널을 바로 오피스에 세웁니다.
+ * 터미널의 claude가 보내는 SessionStart는 source "startup"이라 (첫 지시 전까지) 농부를 만들지 않는데,
+ * 이 터미널은 사용자가 직접 연 것이므로 기다리지 않고 바로 보여 줍니다.
+ */
+function showTerminalFarmer(t: TerminalView) {
+  const s = sessions.handle({ session_id: t.id, hook_event_name: "SessionStart", source: "resume", cwd: t.cwd });
+  if (!s) return;
+  // pid를 바로 달아 두면, 창이 사라졌을 때 liveness가 알아서 퇴근시킵니다 (서버를 껐다 켠 뒤에도)
+  sessions.patch(s.id, { pid: t.pid, ...(t.account && s.account !== t.account ? { account: t.account } : {}) });
+  void placeOnFloor(s.id, t.cwd);
+}
+terminals.onChange = () => {
+  // 창이 끝났으면 그 세션도 퇴근 처리 (농부가 계속 서 있지 않게)
+  for (const t of terminals.list()) {
+    if (t.exitCode !== null && sessions.get(t.id)?.state !== "ended") sessions.end(t.id, Date.now(), "터미널 창을 닫았어요");
+  }
+  broadcast(terminalsMessage());
+};
+
 sessions.onChange((s) => {
   if ("removed" in s) {
     // keep the record (state "ended"): a later `claude --resume` continues with the same name and XP
@@ -171,6 +215,7 @@ setInterval(() => sweepFloors(), 60 * 60_000).unref();
 const MAINTENANCE_MS = 24 * 60 * 60_000;
 function maintain() {
   try {
+    uploads.prune(); // 웹에서 올린 파일은 하루만 둡니다
     const c = store.prune();
     const { vacuumed, freedBytes } = store.compact();
     const pruned = c.sessions + c.events + c.messages + c.alerts + c.notionEntries + c.summaryOffsets;
@@ -451,6 +496,7 @@ route("GET", "/api/events", false, (req, res) => {
   const hello: ServerMessage = { type: "snapshot", sessions: sessions.list(), floors: floors.list() };
   res.write(`data: ${JSON.stringify(hello)}\n\n`);
   res.write(`data: ${JSON.stringify(accountsMessage())}\n\n`);
+  res.write(`data: ${JSON.stringify(terminalsMessage())}\n\n`);
   res.write(`data: ${JSON.stringify({ type: "notion", notion: notion.view() } satisfies ServerMessage)}\n\n`);
   res.write(`data: ${JSON.stringify({ type: "notify", notify: notifier.view() } satisfies ServerMessage)}\n\n`);
   clients.add(res);
@@ -628,6 +674,144 @@ route("GET", "/api/sessions/:id/events", false, (_req, res, [id]) => json(res, 2
 /** 최근 기록: the session's questions and answers, newest first (from its Claude Code transcript) */
 route("GET", "/api/sessions/:id/turns", false, (_req, res, [id]) => json(res, 200, readTurns(sessions.get(decodeURIComponent(id))?.transcript)));
 
+/**
+ * 층의 목표 (= 그 프로젝트 CLAUDE.md의 "목표 / 세부 목표 / 데이터 경로" 문단).
+ * 사용자가 CLAUDE.md를 손으로 고쳐도 다음 읽기에 그대로 올라옵니다.
+ */
+route("GET", "/api/floors/:key/tasks", false, (_req, res, [key]) => {
+  const f = floors.list().find((x) => x.key === decodeURIComponent(key));
+  if (!f) return json(res, 404, { error: "층을 찾지 못했어요" });
+  json(res, 200, readTasks(f.cwd));
+});
+route("POST", "/api/floors/:key/tasks", true, async (req, res, [key]) => {
+  const f = floors.list().find((x) => x.key === decodeURIComponent(key));
+  if (!f) return json(res, 404, { error: "층을 찾지 못했어요" });
+  const body = JSON.parse((await readBody(req)) || "{}") as Partial<TasksDoc>;
+  const doc: TasksDoc = {
+    goal: String(body.goal ?? ""),
+    subgoals: (body.subgoals ?? []).map((s) => ({ text: String(s.text ?? ""), done: !!s.done })),
+    data: (body.data ?? []).map((d) => ({ path: String(d.path ?? ""), note: String(d.note ?? "") })),
+  };
+  json(res, 200, writeTasks(f.cwd, doc));
+});
+
+/** 프로젝트 폴더 한 겹 (웹 [폴더] 탭이 그래프로 그립니다) */
+route("GET", "/api/floors/:key/tree", false, (req, res, [key]) => {
+  const f = floors.list().find((x) => x.key === decodeURIComponent(key));
+  if (!f) return json(res, 404, { error: "층을 찾지 못했어요" });
+  const rel = new URL(req.url ?? "/", "http://x").searchParams.get("path") ?? "";
+  try {
+    json(res, 200, readTree(f.cwd, rel));
+  } catch (e) {
+    json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+/** 파일 열어 보기 (?path=rel, 그림은 &raw=1로 그림 자체를 돌려줍니다) */
+route("GET", "/api/floors/:key/file", false, (req, res, [key]) => {
+  const f = floors.list().find((x) => x.key === decodeURIComponent(key));
+  if (!f) return json(res, 404, { error: "층을 찾지 못했어요" });
+  const u = new URL(req.url ?? "/", "http://x");
+  const rel = u.searchParams.get("path") ?? "";
+  try {
+    if (u.searchParams.get("raw")) {
+      const full = resolveIn(f.cwd, rel);
+      const mime = imageMime(rel);
+      if (!full || !mime) return json(res, 400, { error: "그림 파일이 아니에요" });
+      res.writeHead(200, { "content-type": mime, "cache-control": "no-cache" });
+      return void fs.createReadStream(full).pipe(res);
+    }
+    json(res, 200, readFileView(f.cwd, rel));
+  } catch (e) {
+    json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+/** 파일 고쳐 쓰기 (글 파일만, 프로젝트 안쪽만) */
+route("POST", "/api/floors/:key/file", true, async (req, res, [key]) => {
+  const f = floors.list().find((x) => x.key === decodeURIComponent(key));
+  if (!f) return json(res, 404, { error: "층을 찾지 못했어요" });
+  const body = JSON.parse((await readBody(req)) || "{}") as { path?: string; text?: string; mtime?: number };
+  try {
+    json(res, 200, writeFileView(f.cwd, String(body.path ?? ""), String(body.text ?? ""), body.mtime));
+  } catch (e) {
+    json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+/** 자주 쓰는 명령 (<프로젝트>/.claude/commands/) */
+route("GET", "/api/floors/:key/commands", false, (_req, res, [key]) => {
+  const f = floors.list().find((x) => x.key === decodeURIComponent(key));
+  if (!f) return json(res, 404, { error: "층을 찾지 못했어요" });
+  json(res, 200, { dir: commandsDir(f.cwd), commands: listCommands(f.cwd) });
+});
+route("POST", "/api/floors/:key/commands", true, async (req, res, [key]) => {
+  const f = floors.list().find((x) => x.key === decodeURIComponent(key));
+  if (!f) return json(res, 404, { error: "층을 찾지 못했어요" });
+  const body = JSON.parse((await readBody(req)) || "{}") as
+    { name?: string; kind?: CommandKind; body?: string; remove?: boolean };
+  try {
+    if (body.remove) {
+      const ok = deleteCommand(f.cwd, String(body.name ?? ""), (body.kind ?? "sh") as CommandKind);
+      if (!ok) return json(res, 400, { error: "지우지 못했어요" });
+    } else {
+      writeCommand(f.cwd, { name: String(body.name ?? ""), kind: (body.kind ?? "sh") as CommandKind,
+        body: String(body.body ?? "") });
+    }
+    json(res, 200, { dir: commandsDir(f.cwd), commands: listCommands(f.cwd) });
+  } catch (e) {
+    json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+route("GET", "/api/terminals", false, (_req, res) => json(res, 200, terminals.list()));
+/**
+ * 터미널 열기. resume이 있으면 그 세션을 이어받고(같은 id, 대화 그대로), 없으면 이 층에서 새로 시작합니다.
+ * 새 세션은 우리가 정한 id로 뜨므로 hook이 올라오면 같은 id의 농부가 이 터미널의 주인이 됩니다.
+ */
+route("POST", "/api/terminals", true, async (req, res) => {
+  const body = JSON.parse((await readBody(req)) || "{}") as { floor?: string; cwd?: string; account?: string;
+    resume?: string; shell?: boolean; fork?: boolean; cols?: number; rows?: number };
+  const resume = body.resume ? decodeURIComponent(body.resume) : null;
+  const prev = resume ? sessions.get(resume) : null;
+  if (resume && !prev) return json(res, 404, { error: "이어받을 세션을 찾지 못했어요" });
+  const floorKey = body.floor ?? prev?.floor ?? null;
+  const floor = floorKey ? floors.list().find((f) => f.key === floorKey) : null;
+  const cwd = body.cwd ?? prev?.cwd ?? floor?.cwd ?? null;
+  if (!cwd || !fs.existsSync(cwd)) return json(res, 400, { error: "터미널을 열 폴더를 찾지 못했어요" });
+  // 원본 claude가 아직 돌고 있으면 같은 세션을 둘이 쓸 수 없으니 대화를 복제해서(--fork-session) 엽니다
+  // 돌고 있는 세션은 복제(--fork-session)로만 이어받습니다. 방금 우리가 닫은 터미널이면 fork:false로 알려 옵니다.
+  const fork = body.fork ?? !!(resume && prev?.pid && processAlive(prev.pid));
+  const shell = body.shell !== false && !resume;
+  // 셸은 내 설정 그대로 (별명 claude1/claude2가 스스로 계정을 고릅니다). 계정을 콕 집었을 때만 넘깁니다.
+  const account = body.account ?? (shell ? null : prev?.account ?? accounts.pickAvailable() ?? null);
+  try {
+    const t = terminals.create({ cwd, floor: floorKey ?? prev?.floor ?? cwd, account, resume, fork, shell,
+      cols: body.cols, rows: body.rows });
+    if (t.kind === "claude") showTerminalFarmer(t); // 셸은 아직 claude 세션이 아니라 농부를 만들지 않습니다
+    json(res, 200, t);
+  } catch (e) {
+    json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
+});
+route("POST", "/api/terminals/:id/kill", true, (_req, res, [id]) => {
+  json(res, 200, { ok: terminals.kill(decodeURIComponent(id)) });
+});
+/**
+ * 파일 올리기: 본문이 파일 그대로, 이름은 x-office-filename 헤더.
+ * 브라우저가 파일의 진짜 경로를 알려 주지 않아서, 이 PC에 받아 두고 그 경로를 터미널에 넣어 줍니다.
+ */
+route("POST", "/api/upload", true, async (req, res) => {
+  const raw = req.headers["x-office-filename"];
+  const name = decodeURIComponent(Array.isArray(raw) ? raw[0] : raw ?? "file");
+  try {
+    const saved = await uploads.receive(req, name);
+    json(res, 200, saved);
+  } catch (e) {
+    json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   try {
@@ -645,6 +829,35 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) json(res, 400, { error: String(err instanceof Error ? err.message : err) });
     else res.end();
   }
+});
+
+/** 터미널 화면·키보드. 토큰은 헤더를 못 붙이는 WebSocket이라 쿼리로 받습니다 (security.ts canSocket). */
+const wss = new WebSocketServer({ noServer: true, maxPayload: 1_000_000 });
+server.on("upgrade", (req, socket, head) => {
+  const url = new URL(req.url ?? "/", "http://x");
+  const id = url.searchParams.get("id") ?? "";
+  if (url.pathname !== "/api/pty" || !guard.canSocket(req, url.searchParams.get("token")) || !terminals.get(id)) {
+    socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+    return void socket.destroy();
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    const meta = terminals.get(id)!;
+    ws.send(JSON.stringify({ t: "open", meta, buffer: terminals.buffer(id) }));
+    const off = terminals.subscribe(id, (m) => {
+      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
+    });
+    ws.on("message", (raw) => {
+      try {
+        const m = JSON.parse(String(raw)) as { t: string; d?: string; cols?: number; rows?: number };
+        if (m.t === "i" && typeof m.d === "string") terminals.write(id, m.d);
+        else if (m.t === "r" && m.cols && m.rows) terminals.resize(id, m.cols, m.rows);
+      } catch {
+        // 깨진 프레임은 무시
+      }
+    });
+    ws.on("close", () => off());
+    ws.on("error", () => off());
+  });
 });
 
 server.on("error", (err: NodeJS.ErrnoException) => {
@@ -681,4 +894,4 @@ server.listen(PORT, HOST, () => {
   });
 });
 
-export { accounts, floors, guard, index, json, memory, notifier, notion, readBody, runner, sessions, store };
+export { accounts, floors, guard, index, json, memory, notifier, notion, readBody, runner, sessions, store, terminals };

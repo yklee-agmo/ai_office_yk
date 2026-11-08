@@ -1,5 +1,5 @@
 /* Next things to do over a farmer (todos.ts): badges above the head, pop-up with the buttons. */
-.todos { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.todos { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
 .td { position: absolute; left: 0; top: 0; pointer-events: none; }
 
 .td-badges { pointer-events: auto; position: absolute; left: 0; bottom: 0; transform: translateX(-50%);
@@ -19,7 +19,7 @@
 @keyframes td-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
 
 .td-pop { pointer-events: auto; position: absolute; left: 0; bottom: 44px; transform: translateX(calc(-50% + var(--dx, 0px)));
-  width: min(300px, calc(100vw - 24px)); max-height: min(70vh, var(--room, 60vh)); overflow-y: auto;
+  width: min(300px, calc(var(--roomw, 100vw) - 24px)); max-height: min(70vh, var(--room, 60vh)); overflow-y: auto;
   background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 6px 24px rgba(90, 85, 80, .2); padding: 10px; font-size: 12px; line-height: 1.5; }
 .td.below .td-pop { bottom: auto; top: 10px; }

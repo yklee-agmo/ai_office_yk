@@ -40,6 +40,18 @@ export class Guard {
     return !site || site === "same-origin" || site === "none";
   }
 
+  /**
+   * WebSocket upgrade (the terminal): browsers can not set headers on a WebSocket, so the token comes
+   * in the query string. Same rules otherwise - an allowed Origin and the per-start token.
+   */
+  canSocket(req: http.IncomingMessage, token: string | null): boolean {
+    const origin = this.header(req, "origin");
+    if (origin && !this.origins.has(origin)) return false;
+    const a = Buffer.from(token ?? "");
+    const b = Buffer.from(this.token);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
   /** Writes need an allowed (or absent) Origin and the token header. */
   canWrite(req: http.IncomingMessage): boolean {
     const origin = this.header(req, "origin");

@@ -2,7 +2,7 @@
 // 오피스가 이미 하는 일을 오른쪽 창 안에서 바로 쓰게 모아 둔 것이라, 각 칸은 서버 API만 부릅니다.
 import type {
   AccountView, CheckoutItem, CheckoutResult, CommandItem, CommandKind, FileView, FloorView, SearchHit, SessionView,
-  SwitchMode, TasksDoc, TasksView, TodoItem, TreeView,
+  DepGraph, GraphView, SwitchMode, TasksDoc, TasksView, TodoItem, TreeView,
 } from "../../shared/types.ts";
 
 export interface CcApi {
@@ -49,6 +49,12 @@ export interface CcApi {
   saveFile(floor: string, rel: string, text: string, mtime: number): Promise<FileView>;
   /** 파일 열어 보기 팝업 띄우기 */
   openFile(floor: string, rel: string): void;
+  /** 지나간 활동 ([활동] 탭) */
+  graph(range: "today" | "week", floor: string | null): Promise<GraphView>;
+  /** 파일 관계 그래프 ([그래프] 탭) */
+  depgraph(floor: string): Promise<DepGraph>;
+  /** 이 세션을 고른 것으로 (그래프에서 기록으로 건너뛰기) */
+  pickSession(id: string): void;
 }
 
 export interface CcCtx {

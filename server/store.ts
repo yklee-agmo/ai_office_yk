@@ -129,6 +129,13 @@ export class Store {
       .all(sessionId, limit) as { event: string; tool: string | null; ts: number }[];
   }
 
+  /** 기간 안의 모든 hook 이벤트 (그래프 탭: 세션별 상태 구간을 만듭니다) */
+  eventsBetween(from: number, to: number, limit = 50_000): { id: string; event: string; tool: string | null; ts: number }[] {
+    return this.db.prepare(
+      "SELECT session_id AS id, event, tool, ts FROM events WHERE ts >= ? AND ts <= ? ORDER BY ts ASC, id ASC LIMIT ?",
+    ).all(from, to, limit) as { id: string; event: string; tool: string | null; ts: number }[];
+  }
+
   /** Sessions that were alive recently (server restart keeps the office populated). */
   /** Any earlier record of a session (also ended / old ones): a resumed session keeps its farmer and XP. */
   loadSession(id: string): SessionView | undefined {

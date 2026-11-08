@@ -257,6 +257,88 @@ export interface FileView {
   lines: number;
 }
 
+/** 그래프 탭 (server/graph.ts) */
+export interface GraphSpan {
+  state: SessionState;
+  from: number;
+  to: number;
+}
+export interface GraphLane {
+  id: string;
+  name: string;
+  color: number;
+  account: string | null;
+  floor: string;
+  project: string;
+  spans: GraphSpan[];
+  /** 일한 시간 (계획 + 작업) */
+  activeMs: number;
+  /** 사람 확인을 기다리느라 멈춰 있던 시간 */
+  blockedMs: number;
+  toolCalls: number;
+}
+export interface GraphBucket {
+  at: number;
+  tools: number;
+  activeMs: number;
+}
+export interface GraphView {
+  from: number;
+  to: number;
+  bucketMs: number;
+  range: "today" | "week";
+  /** 이 층만 본 것인지 */
+  floor: string | null;
+  lanes: GraphLane[];
+  buckets: GraphBucket[];
+  /** 오래 멈춰 있던 곳 (확인 대기) */
+  stuck: { id: string; name: string; from: number; to: number }[];
+  totals: {
+    sessions: number;
+    toolCalls: number;
+    activeMs: number;
+    /** 확인을 기다리느라 멈춰 있던 시간 */
+    blockedMs: number;
+    /** 이 기간에 만든 커밋 (프로젝트 폴더의 git 기록) */
+    commits: number;
+    /** 아직 올리지 않은 커밋 */
+    unpushed: number;
+  };
+  /** 계정별로 일한 시간 (한도 나눠 쓰기) */
+  accounts: { name: string; activeMs: number; toolCalls: number }[];
+}
+
+/** 파일 관계 그래프 (server/depgraph.ts, 웹 [그래프] 탭) */
+export interface DepNode {
+  rel: string;
+  name: string;
+  /** 들어 있는 폴더 (색을 나눌 때 씁니다) */
+  dir: string;
+  size: number;
+  lines: number;
+  /** 이 파일이 가져다 쓰는 수 */
+  out: number;
+  /** 이 파일을 가져다 쓰는 수 */
+  in: number;
+  /** 중요도 */
+  score: number;
+  external: number;
+}
+export interface DepEdge {
+  from: string;
+  to: string;
+}
+export interface DepGraph {
+  root: string;
+  nodes: DepNode[];
+  edges: DepEdge[];
+  /** 중요도에서 밀려 그리지 않은 파일 수 */
+  more: number;
+  /** 훑어본 코드 파일 수 */
+  files: number;
+  packages: { name: string; count: number }[];
+}
+
 export type ServerMessage =
   | { type: "snapshot"; sessions: SessionView[]; floors: FloorView[] }
   | { type: "floors"; floors: FloorView[] }

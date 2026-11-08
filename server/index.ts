@@ -11,6 +11,8 @@
 //   POST /api/sessions/:id/todo    { key } button of a to-do over the farmer (token)
 //   GET  /api/floors/:key/tasks    the floor's goals, read from its CLAUDE.md; POST writes them back (token)
 //   GET  /api/floors/:key/commands its .claude/commands folder; POST writes or removes one          (token)
+//   GET  /api/graph                past activity for the graph tab (?range=today|week&floor=key)
+//   GET  /api/floors/:key/depgraph file relationships (imports) and importance for the graph tab
 //   GET  /api/floors/:key/tree     one level of the project folder (?path=rel)
 //   GET  /api/floors/:key/file     one file to look at (?path=rel, &raw=1 for images); POST saves it (token)
 //   GET  /api/terminals            real terminals running in the web UI (server/pty.ts)
@@ -20,6 +22,7 @@
 //   POST /api/terminals/:id/kill   close it                                                   (token)
 //   WS   /api/pty?id=&token=       its keyboard and screen
 //   GET  /*                        built web UI (web/dist) when present
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -40,6 +43,8 @@ import { Notion } from "./notion.ts";
 import { Notifier } from "./notify.ts";
 import { Terminals } from "./pty.ts";
 import { commandsDir, deleteCommand, listCommands, writeCommand } from "./commands.ts";
+import { buildDepGraph } from "./depgraph.ts";
+import { bucketsOf, lanesOf, stuckOf } from "./graph.ts";
 import type { CommandKind } from "../shared/types.ts";
 import { readTasks, writeTasks } from "./tasks.ts";
 import { imageMime, readFileView, readTree, resolveIn, writeFileView } from "./tree.ts";
@@ -378,7 +383,9 @@ function processHook(payload: HookEvent, replay = false) {
     if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value!);
   }
   const now = payload.office_ts ?? Date.now();
-  store.logEvent(payload.session_id, payload.hook_event_name, payload.tool_name ?? null, payload.cwd ?? null, now);
+  // 알림은 종류까지 남겨 둡니다 (그래프에서 "권한 기다림"과 "그냥 쉬는 중"을 가릅니다)
+  const mark = payload.tool_name ?? (payload.hook_event_name === "Notification" ? payload.notification_type ?? null : null);
+  store.logEvent(payload.session_id, payload.hook_event_name, mark, payload.cwd ?? null, now);
   const s = sessions.handle(payload, now);
   if (!s) return;
   const account = accounts.nameForConfigDir(payload.office_config_dir);
@@ -693,6 +700,79 @@ route("POST", "/api/floors/:key/tasks", true, async (req, res, [key]) => {
     data: (body.data ?? []).map((d) => ({ path: String(d.path ?? ""), note: String(d.note ?? "") })),
   };
   json(res, 200, writeTasks(f.cwd, doc));
+});
+
+/** 이 기간에 그 폴더에서 만든 커밋 수 (그래프 탭의 숫자 줄) */
+async function commitsSince(cwd: string, from: number): Promise<number> {
+  return new Promise((resolve) => {
+    execFile("git", ["log", "--since", new Date(from).toISOString(), "--pretty=%H"], { cwd, windowsHide: true },
+      (err, out) => resolve(err ? 0 : out.split("\n").filter(Boolean).length));
+  });
+}
+
+/**
+ * 그래프 탭: 지나간 시간을 보여 줍니다 (오피스 화면은 "지금"만 보여 주므로).
+ * ?range=today|week, ?floor=<층 키> (없으면 전체)
+ */
+route("GET", "/api/graph", false, async (req, res) => {
+  const u = new URL(req.url ?? "/", "http://x");
+  const range = u.searchParams.get("range") === "week" ? "week" : "today";
+  const floorKey = u.searchParams.get("floor");
+  const now = Date.now();
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  if (range === "week") start.setDate(start.getDate() - 6);
+  const from = start.getTime();
+  const bucketMs = range === "week" ? 24 * 60 * 60_000 : 60 * 60_000;
+
+  // 지금 오피스에 없는 (이미 퇴근한·서버를 껐다 켠) 세션도 저장된 기록에서 찾아 옵니다
+  const known = new Map<string, SessionView | undefined>();
+  const info = (id: string) => {
+    if (!known.has(id)) known.set(id, sessions.get(id) ?? store.loadSession(id));
+    return known.get(id);
+  };
+  const events = store.eventsBetween(from, now).filter((e) => !floorKey || info(e.id)?.floor === floorKey);
+  const people = [...new Set(events.map((e) => e.id))].map(info).filter((x): x is SessionView => !!x);
+  const here = floorKey ? sessions.list().filter((x) => x.floor === floorKey) : sessions.list();
+  const lanes = lanesOf(events, people, from, now);
+  const buckets = bucketsOf(lanes, events, from, now, bucketMs);
+  const byAccount = new Map<string, { activeMs: number; toolCalls: number }>();
+  for (const lane of lanes) {
+    const key = lane.account ?? "default";
+    const cur = byAccount.get(key) ?? { activeMs: 0, toolCalls: 0 };
+    cur.activeMs += lane.activeMs;
+    cur.toolCalls += lane.toolCalls;
+    byAccount.set(key, cur);
+  }
+  // 커밋 수: 층마다 git 기록을 봅니다 (너무 많은 폴더를 뒤지지 않게 몇 개까지만)
+  const dirs = [...new Set((floorKey ? floors.list().filter((f) => f.key === floorKey) : floors.list())
+    .filter((f) => lanes.some((l) => l.floor === f.key) || f.key === floorKey).map((f) => f.cwd))].slice(0, 8);
+  const commits = (await Promise.all(dirs.map((d) => commitsSince(d, from)))).reduce((a, b) => a + b, 0);
+
+  json(res, 200, {
+    from, to: now, bucketMs, range, floor: floorKey,
+    lanes, buckets, stuck: stuckOf(lanes),
+    totals: {
+      sessions: lanes.length,
+      toolCalls: lanes.reduce((n, l) => n + l.toolCalls, 0),
+      activeMs: lanes.reduce((n, l) => n + l.activeMs, 0),
+      blockedMs: lanes.reduce((n, l) => n + l.blockedMs, 0),
+      commits,
+      unpushed: here.reduce((n, x) => n + (x.unpushed ?? 0), 0),
+    },
+    accounts: [...byAccount].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.activeMs - a.activeMs),
+  });
+});
+
+/** 파일 관계 그래프 (어떤 파일이 어떤 파일을 가져다 쓰는지, 무엇이 중요한지) */
+route("GET", "/api/floors/:key/depgraph", false, (_req, res, [key]) => {
+  const f = floors.list().find((x) => x.key === decodeURIComponent(key));
+  if (!f) return json(res, 404, { error: "층을 찾지 못했어요" });
+  try {
+    json(res, 200, buildDepGraph(f.cwd));
+  } catch (e) {
+    json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+  }
 });
 
 /** 프로젝트 폴더 한 겹 (웹 [폴더] 탭이 그래프로 그립니다) */

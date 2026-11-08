@@ -9,6 +9,8 @@ import "./terminal.css";
 import type { AccountView, FloorView, SessionView, TerminalView } from "../../shared/types.ts";
 import type { CcApi, CcCtx } from "./ccpanes.ts";
 import { AccountPane, CommandsPane, RecordPane, TasksPane, TodoPane } from "./ccpanes.ts";
+import { DepGraphPane } from "./depgraphpane.ts";
+import { GraphPane } from "./graphpane.ts";
 import { TreePane } from "./treepane.ts";
 import type { Pane } from "./ccpanes.ts";
 import type { TurnRow } from "./panel.ts";
@@ -40,15 +42,17 @@ export interface TermApi {
 
 type Kind = "ask" | "tool" | "step" | "answer" | "note";
 interface Line { kind: Kind; text: string; ts: number }
-type Tab = "pty" | "log" | "tasks" | "todo" | "tree" | "account" | "cmd";
+type Tab = "pty" | "log" | "tasks" | "todo" | "tree" | "dep" | "act" | "account" | "cmd";
 
-/** 아이콘 + 이름 버튼 두 줄 (참고 화면과 같은 배치) */
+/** 아이콘 + 이름 버튼 (참고 화면처럼 여러 줄로) */
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "pty", label: "터미널", icon: "▸" },
   { key: "log", label: "기록", icon: "⌕" },
   { key: "tasks", label: "목표", icon: "◎" },
   { key: "todo", label: "할 일", icon: "✓" },
   { key: "tree", label: "폴더", icon: "▦" },
+  { key: "dep", label: "그래프", icon: "◈" },
+  { key: "act", label: "활동", icon: "∿" },
   { key: "account", label: "계정", icon: "☺" },
   { key: "cmd", label: "명령어", icon: "⌘" },
 ];
@@ -233,6 +237,7 @@ export class Terminal {
     this.panes = {
       log: record, tasks: new TasksPane(api.cc), todo: new TodoPane(api.cc),
       account: new AccountPane(api.cc), tree: new TreePane(api.cc), cmd: new CommandsPane(api.cc),
+      act: new GraphPane(api.cc), dep: new DepGraphPane(api.cc),
     };
     for (const pane of Object.values(this.panes)) panesEl.appendChild(pane.el);
 
@@ -291,6 +296,13 @@ export class Terminal {
     this.pending = null;
     if (p.run) this.pty.type(`${p.text}\r`);
     else this.insert(`${p.text} `);
+  }
+
+  /** 밖에서 탭을 바꿔 줍니다 (그래프 → 기록) */
+  openTab(tab: Tab): void {
+    this.tab = tab;
+    this.pinned = true;
+    this.render();
   }
 
   /** 다른 탭(계정 탭)에서 연 터미널을 이 창에 띄웁니다 */

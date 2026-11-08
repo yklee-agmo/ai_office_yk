@@ -200,6 +200,14 @@ async function main() {
       term.sendToTerminal(text, run);
     },
     tree: (floor, rel) => api.get(`/api/floors/${sid(floor)}/tree?path=${encodeURIComponent(rel)}`),
+    graph: (range, floor) => api.get(`/api/graph?range=${range}${floor ? `&floor=${sid(floor)}` : ""}`),
+    depgraph: (floor) => api.get(`/api/floors/${sid(floor)}/depgraph`),
+    // 그래프의 띠를 누르면 그 세션을 고르고 기록을 폅니다
+    pickSession: (id: string): void => {
+      const s = sessions().find((x) => x.id === id);
+      if (s) select(s);
+      term.openTab("log");
+    },
     file: (floor, rel) => api.get(`/api/floors/${sid(floor)}/file?path=${encodeURIComponent(rel)}`),
     fileUrl: (floor, rel) => `/api/floors/${sid(floor)}/file?path=${encodeURIComponent(rel)}&raw=1`,
     saveFile: (floor, rel, text, mtime) => api.post(`/api/floors/${sid(floor)}/file`, { path: rel, text, mtime }),

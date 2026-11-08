@@ -305,3 +305,71 @@ dialog.fv.full { width: 100vw; height: 100vh; border-radius: 0; border: 0; }
   resize: none; background: #1f1c19; color: #e6ded2; padding: 10px 12px; tab-size: 2;
   font-family: ui-monospace, "Cascadia Code", "D2Coding", Consolas, monospace; font-size: 11.5px; line-height: 1.55; }
 .fv-main:has(.fv-edit) { display: flex; }
+
+/* [그래프] 탭: 지나간 시간 (graphpane.ts) */
+.cc-graph { padding: 8px 10px 14px; }
+.gp-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gp-seg { display: flex; gap: 2px; background: #2b2622; border: 1px solid #4a423a; border-radius: 8px; padding: 2px; }
+.gp-tb { font: inherit; font-size: 10.5px; border: 0; background: transparent; color: #a79a8b;
+  border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.gp-tb.on { background: #46401f; color: #f6e6b4; font-weight: 700; }
+
+.gp-lanes { display: flex; flex-direction: column; gap: 3px; }
+.gp-lane { display: grid; grid-template-columns: minmax(6em, 9em) 1fr 5.4em; align-items: center; gap: 6px;
+  padding: 2px 3px; border-radius: 7px; cursor: pointer; }
+.gp-lane:hover { background: #2b2622; }
+.gp-who { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 10.5px; }
+.gp-who b { color: #f3ece1; white-space: nowrap; }
+.gp-who .cc-dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; }
+.gp-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.gp-track { position: relative; height: 13px; background: #211e1b; border-radius: 4px; overflow: hidden; }
+.gp-band { position: absolute; top: 0; bottom: 0; }
+.gp-num { font-size: 10px; color: #cfc4b5; text-align: right; font-variant-numeric: tabular-nums; }
+.gp-blocked { color: #e8c983; }
+.gp-axis { position: relative; height: 14px; margin: 2px 5.4em 0 calc(9em + 6px); }
+.gp-axis span { position: absolute; font-size: 9.5px; color: #6f655b; transform: translateX(-50%); }
+.gp-legend { display: flex; gap: 10px; margin: 4px 0 2px calc(9em + 6px); font-size: 9.5px; color: #8a7f72; }
+.gp-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; }
+
+.gp-nums { display: flex; flex-direction: column; gap: 6px; }
+.gp-num-row { display: grid; grid-template-columns: 5em 1fr 4em; align-items: end; gap: 6px; font-size: 10.5px; color: #978b7d; }
+.gp-num-row b { color: #f3ece1; text-align: right; font-size: 11px; }
+.gp-bars { display: flex; align-items: flex-end; gap: 1px; height: 26px; }
+.gp-bars i { flex: 1; min-width: 1px; border-radius: 1px 1px 0 0; opacity: .85; }
+.gp-bars i:hover { opacity: 1; }
+.gp-facts { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 10.5px; color: #978b7d; margin-top: 6px; }
+.gp-facts b { color: #f3ece1; }
+
+/* [그래프] 탭: 파일 관계 (depgraphpane.ts) */
+.cc-dep { padding: 8px 10px 14px; }
+.dg-top { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.dg-find { flex: 1; min-width: 0; font: inherit; font-size: 11px; color: #f3ece1; background: #2b2622;
+  border: 1px solid #4a423a; border-radius: 8px; padding: 4px 7px; }
+.dg-find:focus { outline: 1px solid #6fb46d; }
+.dg-box { position: relative; height: 320px; background: #211e1b; border: 1px solid #3a332d; border-radius: 10px; overflow: hidden; }
+body.term-wide .dg-box { height: 460px; }
+.dg-svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.dg-svg:active { cursor: grabbing; }
+.dg-svg line { stroke: #4a423a; stroke-width: 1; }
+.dg-svg .dg-node circle { stroke: #231f1c; stroke-width: 1.2; cursor: pointer; }
+.dg-svg .dg-node text { fill: #cfc4b5; text-anchor: middle; paint-order: stroke; stroke: #211e1b; stroke-width: 2.5px;
+  font-family: ui-monospace, Consolas, monospace; pointer-events: none; }
+/* 가리킨 것과 이어진 것만 또렷하게 */
+#dg-world.dim .dg-node { opacity: .2; }
+#dg-world.dim .dg-node.near { opacity: 1; }
+#dg-world.dim line { opacity: .08; }
+#dg-world.dim line.near { opacity: .9; stroke: #9fd98f; stroke-width: 1.6; }
+/* 찾기 */
+#dg-world.finding .dg-node { opacity: .18; }
+#dg-world.finding .dg-node.hit { opacity: 1; }
+#dg-world.finding .dg-node.hit circle { stroke: #f6e6b4; stroke-width: 2; }
+.dg-tip { position: absolute; z-index: 2; pointer-events: none; background: rgba(28, 25, 23, .96);
+  border: 1px solid #4a423a; border-radius: 8px; padding: 5px 8px; font-size: 10.5px; line-height: 1.5;
+  color: #e6ded2; max-width: 240px; word-break: break-all; }
+.dg-tip[hidden] { display: none; }
+.dg-row { cursor: pointer; }
+.dg-row:hover { border-color: #6f655b; }
+
+/* 탭이 아홉 개라 다섯 칸씩 */
+.tm-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tm-tb { font-size: 10.5px; padding: 4px 4px; gap: 3px; }

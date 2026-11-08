@@ -102,8 +102,8 @@ body.term-off #term .tm-note { display: none; }
 .tm-err { flex: 1; min-width: 0; font-size: 10.5px; color: #f0a8a2; }
 .tm-hint { font-size: 10.5px; color: #8a7f72; line-height: 1.6; }
 
-/* 넓게 보기 (⇔) */
-body.term-wide { --term-w: min(760px, 52vw); }
+/* 넓게 보기 (⇔) — 분할선으로 직접 끈 너비가 있으면 그걸 씁니다 */
+body.term-wide { --term-w: var(--term-user, min(760px, 52vw)); }
 body.term-off.term-wide { --term-w: 34px; }
 
 /* 접힌 상태: 세로 띠만 남김 */
@@ -373,3 +373,5 @@ body.term-wide .dg-box { height: 460px; }
 /* 탭이 아홉 개라 다섯 칸씩 */
 .tm-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tm-tb { font-size: 10.5px; padding: 4px 4px; gap: 3px; }
+.tm-huge.on { border-color: #8a7a2e; background: #46401f; color: #f6e6b4; }
+body.term-off #term .tm-huge { display: none; }

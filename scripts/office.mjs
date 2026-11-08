@@ -144,13 +144,89 @@ function appBrowser() {
   return null;
 }
 
+/**
+ * 화면 크기 (앱 창을 화면에 꽉 차게 열려고). 알아내지 못하면 null.
+ * Wayland나 xdpyinfo가 없는 환경도 있어서 실패해도 조용히 넘어갑니다.
+ */
+function screenSize() {
+  try {
+    if (process.platform === "linux") {
+      const x = spawnSync("xdpyinfo", [], { encoding: "utf8" });
+      const m = x.status === 0 && /dimensions:\s+(\d+)x(\d+)/.exec(x.stdout ?? "");
+      if (m) return { w: Number(m[1]), h: Number(m[2]) };
+      const r = spawnSync("xrandr", ["--current"], { encoding: "utf8" });
+      const m2 = r.status === 0 && /(\d+)x(\d+)\s+[\d.]+\*/.exec(r.stdout ?? "");
+      if (m2) return { w: Number(m2[1]), h: Number(m2[2]) };
+    }
+    if (process.platform === "win32") {
+      const ps = spawnSync("powershell", ["-NoProfile", "-Command",
+        "Add-Type -AssemblyName System.Windows.Forms; " +
+        "$b=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; \"$($b.Width)x$($b.Height)\""],
+        { encoding: "utf8", windowsHide: true });
+      const m = ps.status === 0 && /(\d+)x(\d+)/.exec(ps.stdout ?? "");
+      if (m) return { w: Number(m[1]), h: Number(m[2]) };
+    }
+  } catch {
+    // 못 알아내면 그냥 최대화 옵션만 씁니다
+  }
+  return null;
+}
+
+/**
+ * 앱 창을 띄울 때 쓰는 옵션: 화면에 꽉 차게.
+ *
+ * 크롬은 앱 창 크기를 프로필에 기억해 두고 (browser.app_window_placement) 명령줄 옵션보다 우선합니다.
+ * 그래서 이미 띄워 둔 크롬이 있으면 --start-maximized가 무시되고 지난번 크기로 열립니다.
+ * 오피스 전용 프로필을 따로 쓰면 그 기억도 우리 것이라, 처음엔 꽉 차게 열리고 그 뒤로도 그 상태를 지킵니다.
+ */
+export function appWindowFlags(url, size, profileDir) {
+  const flags = [`--app=${url}`, "--start-maximized", "--no-first-run", "--no-default-browser-check"];
+  if (profileDir) flags.push(`--user-data-dir=${profileDir}`);
+  if (size) flags.push("--window-position=0,0", `--window-size=${size.w},${size.h}`);
+  else flags.push("--window-size=1600,1000");
+  return flags;
+}
+
+/**
+ * 크롬은 앱 창 크기를 프로필(Preferences)에 적어 두고, 그걸 --window-size나 --start-maximized보다
+ * 우선합니다. 그래서 한 번 작게 줄여 두면 다음부터 계속 작게 열립니다.
+ * 오피스 전용 프로필이니, 열 때마다 그 기억을 화면 전체로 되돌려 둡니다.
+ * 자리는 주소의 호스트에서 나옵니다: 127.0.0.1 → ["127"]["0"]["0"]["1_<경로>"]
+ */
+export function setFullScreenPlacement(prefsFile, url, size) {
+  if (!size) return false;
+  const u = new URL(url);
+  const parts = u.hostname.split(".");
+  const leaf = `${parts.pop()}_${u.pathname || "/"}`;
+  let prefs = {};
+  try {
+    prefs = JSON.parse(fs.readFileSync(prefsFile, "utf8"));
+  } catch {
+    prefs = {}; // 아직 없는 프로필
+  }
+  let at = (prefs.browser ??= {}).app_window_placement ??= {};
+  for (const part of parts) at = at[part] ??= {};
+  at[leaf] = { ...(at[leaf] ?? {}), left: 0, top: 0, right: size.w, bottom: size.h, maximized: true };
+  fs.mkdirSync(path.dirname(prefsFile), { recursive: true });
+  fs.writeFileSync(prefsFile, JSON.stringify(prefs), "utf8");
+  return true;
+}
+
 /** Open the office; start the server first when it is not answering (desktop shortcut runs this). */
 async function openBrowser(args = []) {
   if (!(await service.health())) await service.startServer();
   const url = `http://127.0.0.1:${service.port()}`;
   const app = args.includes("--tab") ? null : appBrowser();
+  const size = screenSize();
   if (app) {
-    spawn(app, [`--app=${url}`, "--window-size=1440,900"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+    const profile = path.join(HOME(), "browser");
+    fs.mkdirSync(profile, { recursive: true });
+    try {
+      setFullScreenPlacement(path.join(profile, "Default", "Preferences"), url, size);
+    } catch {
+      // 못 적어도 창 크기 옵션으로 화면은 채워집니다
+    }
+    spawn(app, appWindowFlags(url, size, profile), { detached: true, stdio: "ignore", windowsHide: true }).unref();
   } else {
     const [cmd, cargs] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]]
       : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];

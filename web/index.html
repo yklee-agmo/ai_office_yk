@@ -9,8 +9,9 @@
     :root {
       --bg: #f7f3ea; --ink: #5a5550; --muted: #8a8580; --line: #d9cbb6; --card: #fffdf8;
       --ok: #8ccb8a; --warn: #f2c14e; --bad: #f28c8c;
-      /* 3단 레이아웃: 왼쪽 진행바 | 가운데 오피스 | 오른쪽 터미널 */
-      --rail-w: 268px; --term-w: 400px;
+      /* 3단 레이아웃: 왼쪽 진행바 | 가운데 오피스 | 오른쪽 터미널.
+         --rail-user / --term-user 는 분할선을 끌었을 때 들어오는 값 (splitter.ts) */
+      --rail-w: var(--rail-user, 268px); --term-w: var(--term-user, 400px);
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
@@ -18,13 +19,25 @@
 
     /* 셸: 위에 상단 바, 아래로 세 칸. 양쪽 패널은 접으면 세로 띠(34px)만 남습니다. */
     #shell { position: fixed; inset: 0; display: grid;
-      grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--term-w);
+      grid-template-columns: var(--rail-w) 5px minmax(0, 1fr) 5px var(--term-w);
       grid-template-rows: auto minmax(0, 1fr);
-      grid-template-areas: "head head head" "rail stage term"; }
+      grid-template-areas: "head head head head head" "rail sp-rail stage sp-term term"; }
+    /* 분할선: 끌어서 너비 조절 */
+    .split { position: relative; cursor: col-resize; background: transparent; }
+    .split::after { content: ""; position: absolute; inset: 0 2px; background: var(--line); opacity: .5; }
+    .split:hover::after, .split.on::after { background: #8ccb8a; opacity: 1; }
+    #split-rail { grid-area: sp-rail; }
+    #split-term { grid-area: sp-term; }
+    body.resizing { cursor: col-resize; user-select: none; }
+    body.resizing #app { pointer-events: none; }
+    body.rail-off #split-rail, body.term-off #split-term { display: none; }
+    /* 터미널을 가운데까지 넓히기 */
+    body.term-huge #shell { grid-template-areas: "head head head head head" "rail sp-rail term term term"; }
+    body.term-huge #stage, body.term-huge #split-term { display: none; }
     body.rail-off { --rail-w: 34px; }
     body.term-off { --term-w: 34px; }
-    @media (max-width: 1400px) { :root { --term-w: 340px; } }
-    @media (max-width: 1180px) { :root { --rail-w: 224px; --term-w: 300px; } }
+    @media (max-width: 1400px) { :root { --term-w: var(--term-user, 340px); } }
+    @media (max-width: 1180px) { :root { --rail-w: var(--rail-user, 224px); --term-w: var(--term-user, 300px); } }
 
     #stage { grid-area: stage; position: relative; overflow: hidden; background: var(--bg); min-width: 0; }
     #app { position: absolute; inset: 0; }
@@ -178,11 +191,13 @@
       <div class="card" id="checkoutall"></div>
     </header>
     <aside id="rail" aria-label="세션 진행 상황"></aside>
+    <div class="split" id="split-rail" role="separator" aria-orientation="vertical" aria-label="진행바 너비"></div>
     <main id="stage">
       <div id="app"></div>
       <div id="tip"></div>
       <div id="empty">아직 세션이 없어요. 터미널에서 <code>claude</code>를 실행하면 엘리베이터에서 농부가 나옵니다.</div>
     </main>
+    <div class="split" id="split-term" role="separator" aria-orientation="vertical" aria-label="터미널 너비"></div>
     <aside id="term" aria-label="세션 터미널"></aside>
   </div>
   <div id="setup" hidden>

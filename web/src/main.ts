@@ -16,6 +16,7 @@ import type { NotionApproveApi } from "./notionapprove.ts";
 import { rank } from "./progress.ts";
 import type { CcApi } from "./ccpanes.ts";
 import { FileViewer } from "./fileview.ts";
+import { mountSplitters } from "./splitter.ts";
 import { Rail } from "./rail.ts";
 import { SearchBox } from "./search.ts";
 import { Terminal } from "./terminal.ts";
@@ -238,6 +239,7 @@ async function main() {
   };
   // 패널을 접거나 창이 바뀌면 가운데 칸 크기가 변함 → 캔버스와 카메라를 다시 맞춤
   const fitStage = () => {
+    if (stage.clientWidth < 10 || stage.clientHeight < 10) return; // 터미널이 덮고 있을 때
     app.resize();
     office.resetCamera();
   };
@@ -246,6 +248,7 @@ async function main() {
   new ResizeObserver(() => fitStage()).observe(stage);
   rail.restoreFold(1000);
   term.restoreFold(1240);
+  mountSplitters(fitStage); // 패널 사이 분할선 (끌어서 너비 조절)
 
   const launch = new LaunchDialog(document.body);
   launch.onSubmit = async (req) => void (await api.post("/api/sessions", req));

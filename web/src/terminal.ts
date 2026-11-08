@@ -60,6 +60,7 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 const MARK: Record<Kind, string> = { ask: "❯", tool: "⚙", step: "·", answer: "✦", note: "!" };
 const FOLD_KEY = "aio.term";
 const WIDE_KEY = "aio.term.wide";
+const HUGE_KEY = "aio.term.huge";
 const REFETCH_MS = 3000;
 const POLL_MS = 10_000;
 const MAX_LINES = 400;
@@ -145,6 +146,7 @@ export class Terminal {
         <div class="tm-title"><div class="tm-name">터미널</div><div class="tm-sub">세션을 고르세요</div></div>
         <span class="tm-state"></span>
         <button class="tm-btn tm-wide" type="button" title="넓게 / 좁게">⇔</button>
+        <button class="tm-btn tm-huge" type="button" title="가운데 오피스까지 덮기 / 되돌리기">⛶</button>
         <span class="tm-tab">터미널</span>
         <button class="tm-btn tm-fold" type="button" title="접기/펼치기" aria-label="터미널 접기">›</button>
       </div>
@@ -244,6 +246,7 @@ export class Terminal {
     this.el.querySelector(".tm-fold")!.addEventListener("click", () =>
       this.setFolded(!document.body.classList.contains("term-off")));
     this.el.querySelector(".tm-wide")!.addEventListener("click", () => this.setWide(!document.body.classList.contains("term-wide")));
+    this.el.querySelector(".tm-huge")!.addEventListener("click", () => this.setHuge(!document.body.classList.contains("term-huge")));
     this.tabsEl.addEventListener("click", (e) => {
       const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]")?.dataset.tab as Tab | undefined;
       if (!tab || tab === this.tab) return;
@@ -401,6 +404,7 @@ export class Terminal {
   }
 
   setFolded(off: boolean): void {
+    if (off) document.body.classList.remove("term-huge"); // 접을 땐 덮기도 풉니다
     document.body.classList.toggle("term-off", off);
     this.el.querySelector(".tm-fold")!.textContent = off ? "‹" : "›";
     try {
@@ -413,9 +417,26 @@ export class Terminal {
   }
 
   private setWide(on: boolean): void {
+    // ⇔ 는 정해진 너비로 맞춥니다 (분할선으로 끌어 둔 너비는 지웁니다)
+    document.documentElement.style.removeProperty("--term-user");
     document.body.classList.toggle("term-wide", on);
     try {
       localStorage.setItem(WIDE_KEY, on ? "1" : "0");
+    } catch {
+      // 기억만 안 됨
+    }
+    this.onFold?.();
+    this.pty.resize();
+  }
+
+  /** 터미널로 가운데 오피스까지 덮기 (오피스는 그대로 돌고, 자리만 내줍니다) */
+  private setHuge(on: boolean): void {
+    document.body.classList.toggle("term-huge", on);
+    if (on) document.body.classList.remove("term-off");
+    this.el.querySelector(".tm-huge")!.textContent = on ? "⛶" : "⛶";
+    this.el.querySelector(".tm-huge")!.classList.toggle("on", on);
+    try {
+      localStorage.setItem(HUGE_KEY, on ? "1" : "0");
     } catch {
       // 기억만 안 됨
     }
@@ -427,15 +448,19 @@ export class Terminal {
   restoreFold(narrowBelow: number): void {
     let saved: string | null = null;
     let wide: string | null = null;
+    let huge: string | null = null;
     try {
       saved = localStorage.getItem(FOLD_KEY);
       wide = localStorage.getItem(WIDE_KEY);
+      huge = localStorage.getItem(HUGE_KEY);
     } catch {
       saved = null;
     }
     const off = saved === null ? window.innerWidth < narrowBelow : saved === "0";
-    document.body.classList.toggle("term-off", off);
+    document.body.classList.toggle("term-off", off && huge !== "1");
     document.body.classList.toggle("term-wide", wide === "1");
+    document.body.classList.toggle("term-huge", huge === "1");
+    this.el.querySelector(".tm-huge")!.classList.toggle("on", huge === "1");
     this.el.querySelector(".tm-fold")!.textContent = off ? "‹" : "›";
   }
 
